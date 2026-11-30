@@ -76,7 +76,7 @@ class QuizResultController extends Controller
         $userAnswer->answer()->associate($answer);
 
         $userAnswer->is_correct = $isCorrect;
-        
+
         $userAnswer->save();
 
         return response()->json([
@@ -128,7 +128,7 @@ class QuizResultController extends Controller
             ->orderBy('lessons.id')
             ->pluck('lessons.id')
             ->values();
-        
+
         //現在のレッスン位置を取得する
         $currentIndex = $lessonIds->search(
             $quizResult->lesson_id

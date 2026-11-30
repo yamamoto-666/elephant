@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import SidebarLayout from '@/components/SidebarLayout';
 import { apiUrl, getCsrfToken } from '@/lib/api';
 
@@ -19,7 +19,24 @@ type LessonQuestionsResponse = {
   }[];
 };
 
+type QuizFinishResponse = {
+  message: string;
+  quiz_result: {
+    id: number;
+    status: 'completed';
+    total_questions: number;
+    correct_count: number;
+    wrong_count: number;
+    score: number;
+    xp_earned: number;
+    completed_at: string;
+  };
+};
+
 function LessonQuizContent({ id }: { id: string }) {
+  // ログイン済みのとき、クイズ1回分の「整理番号」を保持する（未ログインは null）
+  const router = useRouter();
+  const [quizResultId, setQuizResultId] = useState<number | null>(null);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [selectedAnswerId, setSelectedAnswerId] = useState<number | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
@@ -28,6 +45,12 @@ function LessonQuizContent({ id }: { id: string }) {
   const [isChecking, setIsChecking] = useState(false);
   const [answerError, setAnswerError] = useState('');
 
+  //クイズ終了処理の状態を管理
+  const [isFinishing, setIsFinishing] = useState(false);
+  const [finishError, setFinishError] = useState('');
+  const [finishedResult, setFinishedResult] =
+  useState<QuizFinishResponse['quiz_result'] | null>(null);
+
   const [apiQuestions, setApiQuestions] = useState<LessonQuestionsResponse['data']>([]);
   const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'notFound' | 'error'>(
     'loading',
@@ -35,6 +58,7 @@ function LessonQuizContent({ id }: { id: string }) {
 
   const [retryCount, setRetryCount] = useState(0);
 
+  // 問題を取得する
   useEffect(() => {
     const controller = new AbortController();
 
@@ -67,6 +91,52 @@ function LessonQuizContent({ id }: { id: string }) {
     void loadQuestions();
     return () => controller.abort();
   }, [id, retryCount]);
+
+  // ログイン済みならクイズ開始を記録する
+  useEffect(() => {
+    const controller = new AbortController();
+
+    async function startQuiz() {
+      try {
+        const userResponse = await fetch(apiUrl('/api/user'), {
+          credentials: 'include',
+          headers: { Accept: 'application/json' },
+          signal: controller.signal,
+        });
+
+        if (!userResponse.ok) {
+          return; // 未ログイン: quizResultId は null のまま
+        }
+
+        const csrfToken = await getCsrfToken();
+
+        const response = await fetch(apiUrl(`/api/lessons/${id}/quiz/start`), {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-XSRF-TOKEN': csrfToken,
+          },
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const result: { quiz_result_id: number } = await response.json();
+        setQuizResultId(result.quiz_result_id);
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          console.error('クイズの開始記録に失敗しました', error);
+        }
+      }
+    }
+
+    void startQuiz();
+    return () => controller.abort();
+  }, [id]);
 
   const currentQuestionNumber = currentQuestionIndex + 1;
   const totalQuestions = apiQuestions.length;
@@ -122,8 +192,18 @@ function LessonQuizContent({ id }: { id: string }) {
     try {
       const csrfToken = await getCsrfToken();
 
-      // 回答を送信する
-      const response = await fetch(apiUrl(`/api/questions/${apiQuestion.id}/answer`), {
+      // ログイン済みで挑戦記録があれば、履歴を保存するAPIを使う
+      const hasQuizResult = quizResultId !== null;
+
+      const endpoint = hasQuizResult
+        ? `/api/quiz-results/${quizResultId}/answers`
+        : `/api/questions/${apiQuestion.id}/answer`;
+
+      const body = hasQuizResult
+        ? { question_id: apiQuestion.id, answer_id: selectedAnswerId }
+        : { answer_id: selectedAnswerId };
+
+      const response = await fetch(apiUrl(endpoint), {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -131,9 +211,7 @@ function LessonQuizContent({ id }: { id: string }) {
           Accept: 'application/json',
           'X-XSRF-TOKEN': csrfToken,
         },
-        body: JSON.stringify({
-          answer_id: selectedAnswerId,
-        }),
+        body: JSON.stringify(body),
       });
 
       if (!response.ok) {
@@ -155,6 +233,66 @@ function LessonQuizContent({ id }: { id: string }) {
       setAnswerError('回答を送信できませんでした。もう一度お試しください。');
     } finally {
       setIsChecking(false);
+    }
+  }
+
+  //クイズ終了APIを呼び出す
+  async function handleFinishQuiz() {
+    //終了処理を実行できる状態を確認
+    if (
+      quizResultId === null ||
+      isFinishing ||
+      finishedResult !== null ||
+      !isSubmitted ||
+      currentQuestionIndex !== totalQuestions - 1
+    ) {
+      return;
+    }
+
+    setIsFinishing(true);
+    setFinishError('');
+
+    try {
+      const csrfToken = await getCsrfToken();
+
+      const response = await fetch(
+        apiUrl(`/api/quiz-results/${quizResultId}/finish`),
+        {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-XSRF-TOKEN': csrfToken,
+          },
+        }
+      );
+
+      if(!response.ok) {
+        const errorData = await response.json().catch(() => null);
+
+        throw new Error(
+          errorData?.message || `HTTP ${response.status}`
+        );
+      }
+
+      //laravelから正式なクイズ結果を受け取る
+      const result: QuizFinishResponse = await response.json();
+
+      //クイズ結果をstateに保存
+      setFinishedResult(result.quiz_result);
+
+      //新しいページに遷移する
+      router.replace(`/quiz-results/${result.quiz_result.id}`);
+
+    } catch(error) {
+      setFinishError(
+        error instanceof Error
+        ? error.message
+        : 'クイズを終了できませんでした。'
+      );
+    } finally {
+      setIsFinishing(false);
     }
   }
 
@@ -298,6 +436,7 @@ function LessonQuizContent({ id }: { id: string }) {
                 All questions answered! Score: {correctCount} / {totalQuestions} ({accuracy}%)
               </p>
 
+              {quizResultId === null && (
               <button
                 type='button'
                 onClick={() => {
@@ -311,7 +450,23 @@ function LessonQuizContent({ id }: { id: string }) {
               >
                 Try Again
               </button>
+              )}
             </div>
+          )}
+
+          {/* クイズ終了ボタン */}
+          {isSubmitted &&
+            currentQuestionIndex === totalQuestions -1 &&
+            quizResultId !== null &&
+            finishedResult === null && (
+            <button
+              type='button'
+              onClick={handleFinishQuiz}
+              disabled={isFinishing}
+              className='mt-4 w-full rounded-xl bg-violet-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50'
+            >
+              {isFinishing ? 'Finishing...' : 'Finish Quiz →'}
+            </button>
           )}
         </div>
       </section>

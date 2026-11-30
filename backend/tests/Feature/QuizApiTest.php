@@ -818,7 +818,7 @@ class QuizApiTest extends TestCase
         //結果取得APIを実行
         $response = $this->actingAs($user, 'sanctum')
             ->getJson("/api/quiz-results/{$quizResult->id}");
-        
+
         //レスポンスを検証
         $response->assertOk();
         $response->assertJsonPath('quiz_result.id', $quizResult->id);
