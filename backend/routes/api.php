@@ -35,3 +35,7 @@ Route::post('/quiz-results/{quizResult}/answers', [QuizResultController::class, 
 //クイズ終了
 Route::post('/quiz-results/{quizResult}/finish', [QuizController::class, 'finish'])
     ->middleware('auth:sanctum');
+
+//クイズ結果取得API
+Route::get('/quiz-results/{quizResult}', [QuizResultController::class, 'show'])
+    ->middleware('auth:sanctum');

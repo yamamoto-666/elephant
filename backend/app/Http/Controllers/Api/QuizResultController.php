@@ -84,4 +84,68 @@ class QuizResultController extends Controller
             'is_correct' => $isCorrect,
         ], 201);
     }
+
+    public function show(Request $request, QuizResult $quizResult)
+    {
+        //所有者確認
+        if ($quizResult->user_id !== $request->user()->id) {
+            return response()->json([
+                'message' => 'Forbidden.',
+            ], 403);
+        }
+
+        //クイズの完了状態を確認
+        if ($quizResult->status !== 'completed') {
+            return response()->json([
+                'message' => 'Quiz is not completed.',
+            ], 422);
+        }
+
+        //関連データを一括取得
+        $quizResult->load([
+            'userAnswers.question:id,question_text,order_number,explanation',
+            'userAnswers.question.correctAnswers:id,question_id,answer_text',
+            'userAnswers.answer:id,answer_text',
+            'lesson.unit.course',
+        ]);
+
+        //回答履歴を問題番号順に並べ替える
+        $quizResult->setRelation(
+            'userAnswers',
+            $quizResult->userAnswers
+                ->sortBy('question.order_number')
+                ->values()
+        );
+
+        //所属コースを確認
+        $course = $quizResult->lesson->unit->course;
+
+        //コース内のレッスンを学習順に取得する
+        $lessonIds = $course->lessons()
+            ->orderBy('units.order_number')
+            ->orderBy('units.id')
+            ->orderBy('lessons.order_number')
+            ->orderBy('lessons.id')
+            ->pluck('lessons.id')
+            ->values();
+        
+        //現在のレッスン位置を取得する
+        $currentIndex = $lessonIds->search(
+            $quizResult->lesson_id
+        );
+
+        //次のレッスンIDを取得する
+        $nextLessonId = $currentIndex !== false
+            ? $lessonIds->get($currentIndex + 1)
+            : null;
+
+        //レスポンスを返す
+        return response()->json([
+            'quiz_result' => $quizResult,
+            'navigation' => [
+                'course_id' => $course->id,
+                'next_lesson_id' => $nextLessonId,
+            ],
+        ], 200);
+    }
 }

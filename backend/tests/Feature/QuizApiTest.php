@@ -11,6 +11,7 @@ use App\Models\Unit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
+use App\Models\UserAnswer;
 
 class QuizApiTest extends TestCase
 {
@@ -793,5 +794,525 @@ class QuizApiTest extends TestCase
             'quiz_result_id' => $quizResultId,
             'question_id' => $question1->id,
         ]);
+    }
+
+    public function test_user_can_view_own_completed_quiz_result()
+    {
+        //ユーザーとレッスンを作成
+        $user = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        //完了済みのクイズ結果を作成
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $user->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'completed';
+        $quizResult->total_questions = 5;
+        $quizResult->correct_count= 4;
+        $quizResult->wrong_count = 1;
+        $quizResult->score = 80;
+        $quizResult->xp_earned = 40;
+        $quizResult->completed_at = now();
+        $quizResult->save();
+
+        //結果取得APIを実行
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+        
+        //レスポンスを検証
+        $response->assertOk();
+        $response->assertJsonPath('quiz_result.id', $quizResult->id);
+        $response->assertJsonPath('quiz_result.status', 'completed');
+        $response->assertJsonPath('quiz_result.total_questions', 5);
+        $response->assertJsonPath('quiz_result.correct_count', 4);
+        $response->assertJsonPath('quiz_result.wrong_count', 1);
+        $response->assertJsonPath('quiz_result.xp_earned', 40);
+    }
+
+    public function test_guest_cannot_view_quiz_result(): void
+    {
+        $response = $this->getJson('/api/quiz-results/1');
+
+        $response->assertUnauthorized();
+    }
+
+    public function test_user_cannot_view_another_users_quiz_result(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $owner->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'completed';
+        $quizResult->total_questions = 1;
+        $quizResult->save();
+
+        $response = $this->actingAs($otherUser, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+
+        $response->assertForbidden();
+    }
+
+    public function test_quiz_result_not_found(): void
+    {
+        $user = User::factory()->create();
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/quiz-results/999999');
+
+        $response->assertNotFound();
+    }
+    public function test_user_cannot_view_in_progress_quiz_result(): void
+    {
+        $user = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $user->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'in_progress';
+        $quizResult->total_questions = 5;
+        $quizResult->save();
+
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+
+        $response->assertUnprocessable();
+    }
+
+    public function test_quiz_result_includes_user_answers(): void
+    {
+        // Arrange：テストデータの準備
+        $user = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        $question = Question::create([
+            'lesson_id' => $lesson->id,
+            'question_text' => 'What does Hello mean?',
+            'question_type' => 'multiple_choice',
+            'order_number' => 1,
+        ]);
+
+        $answer = Answer::create([
+            'question_id' => $question->id,
+            'answer_text' => 'こんにちは',
+            'is_correct' => true,
+        ]);
+
+        // 完了済みのクイズ結果を作成
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $user->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'completed';
+        $quizResult->total_questions = 1;
+        $quizResult->correct_count = 1;
+        $quizResult->wrong_count = 0;
+        $quizResult->score = 100;
+        $quizResult->xp_earned = 10;
+        $quizResult->completed_at = now();
+        $quizResult->save();
+
+        // 回答履歴を作成
+        $userAnswer = new UserAnswer;
+        $userAnswer->user_id = $user->id;
+        $userAnswer->quiz_result_id = $quizResult->id;
+        $userAnswer->question_id = $question->id;
+        $userAnswer->answer_id = $answer->id;
+        $userAnswer->is_correct = true;
+        $userAnswer->answered_at = now();
+        $userAnswer->save();
+
+        // Act：結果取得APIを実行
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+
+        // Assert：レスポンスを検証
+        $response->assertOk();
+
+        $response->assertJsonCount(
+            1,
+            'quiz_result.user_answers'
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.question.id',
+            $question->id
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.question.question_text',
+            'What does Hello mean?'
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.question.order_number',
+            1
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.answer.id',
+            $answer->id
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.answer.answer_text',
+            'こんにちは'
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.is_correct',
+            true
+        );
+    }
+
+    public function test_quiz_result_answers_are_ordered_by_question_number(): void
+    {
+        // Arrange：ユーザーとレッスンを作成
+        $user = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        // 完了済みのクイズ結果を作成
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $user->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'completed';
+        $quizResult->total_questions = 3;
+        $quizResult->correct_count = 3;
+        $quizResult->wrong_count = 0;
+        $quizResult->score = 100;
+        $quizResult->xp_earned = 30;
+        $quizResult->completed_at = now();
+        $quizResult->save();
+
+        // 問題と回答を意図的に順不同で作成
+        foreach ([3, 1, 2] as $number) {
+            $question = Question::create([
+                'lesson_id' => $lesson->id,
+                'question_text' => "Question {$number}",
+                'question_type' => 'multiple_choice',
+                'order_number' => $number,
+            ]);
+
+            $answer = Answer::create([
+                'question_id' => $question->id,
+                'answer_text' => "Answer {$number}",
+                'is_correct' => true,
+            ]);
+
+            $userAnswer = new UserAnswer;
+            $userAnswer->user_id = $user->id;
+            $userAnswer->quiz_result_id = $quizResult->id;
+            $userAnswer->question_id = $question->id;
+            $userAnswer->answer_id = $answer->id;
+            $userAnswer->is_correct = true;
+            $userAnswer->answered_at = now();
+            $userAnswer->save();
+        }
+
+        // Act：結果取得APIを実行
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+
+        // Assert：レスポンスを検証
+        $response->assertOk();
+
+        $response->assertJsonCount(
+            3,
+            'quiz_result.user_answers'
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.question.order_number',
+            1
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.1.question.order_number',
+            2
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.2.question.order_number',
+            3
+        );
+    }
+
+    public function test_quiz_result_includes_correct_answers_and_explanation(): void
+    {
+        // Arrange：テストデータの準備
+        $user = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        $question = Question::create([
+            'lesson_id' => $lesson->id,
+            'question_text' => 'What does Hello mean?',
+            'question_type' => 'multiple_choice',
+            'explanation' => 'Helloは「こんにちは」という意味です。',
+            'order_number' => 1,
+        ]);
+
+        // 正解の選択肢
+        $correctAnswer = Answer::create([
+            'question_id' => $question->id,
+            'answer_text' => 'こんにちは',
+            'is_correct' => true,
+        ]);
+
+        // 不正解の選択肢
+        $wrongAnswer = Answer::create([
+            'question_id' => $question->id,
+            'answer_text' => 'さようなら',
+            'is_correct' => false,
+        ]);
+
+        // 完了済みのクイズ結果
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $user->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'completed';
+        $quizResult->total_questions = 1;
+        $quizResult->correct_count = 0;
+        $quizResult->wrong_count = 1;
+        $quizResult->score = 0;
+        $quizResult->xp_earned = 0;
+        $quizResult->completed_at = now();
+        $quizResult->save();
+
+        // ユーザーが不正解を選択した履歴
+        $userAnswer = new UserAnswer;
+        $userAnswer->user_id = $user->id;
+        $userAnswer->quiz_result_id = $quizResult->id;
+        $userAnswer->question_id = $question->id;
+        $userAnswer->answer_id = $wrongAnswer->id;
+        $userAnswer->is_correct = false;
+        $userAnswer->answered_at = now();
+        $userAnswer->save();
+
+        // Act：結果取得APIを実行
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+
+        // Assert：レスポンスの検証
+        $response->assertOk();
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.is_correct',
+            false
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.answer.id',
+            $wrongAnswer->id
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.answer.answer_text',
+            'さようなら'
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.question.explanation',
+            'Helloは「こんにちは」という意味です。'
+        );
+
+        $response->assertJsonCount(
+            1,
+            'quiz_result.user_answers.0.question.correct_answers'
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.question.correct_answers.0.id',
+            $correctAnswer->id
+        );
+
+        $response->assertJsonPath(
+            'quiz_result.user_answers.0.question.correct_answers.0.answer_text',
+            'こんにちは'
+        );
+    }
+
+    public function test_quiz_result_returns_next_lesson_in_same_unit(): void
+    {
+        // Arrange：ユーザーと現在のレッスンを作成
+        $user = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        // 所属UnitとCourseを取得
+        $unit = $lesson->unit;
+        $course = $unit->course;
+
+        // Lesson 3を先に作成
+        $thirdLesson = Lesson::create([
+            'unit_id' => $unit->id,
+            'title' => 'Good night',
+            'order_number' => 3,
+        ]);
+
+        // Lesson 2を後から作成
+        $nextLesson = Lesson::create([
+            'unit_id' => $unit->id,
+            'title' => 'Good morning',
+            'order_number' => 2,
+        ]);
+
+        // 完了済みのクイズ結果を作成
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $user->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'completed';
+        $quizResult->total_questions = 1;
+        $quizResult->correct_count = 1;
+        $quizResult->wrong_count = 0;
+        $quizResult->score = 100;
+        $quizResult->xp_earned = 10;
+        $quizResult->completed_at = now();
+        $quizResult->save();
+
+        // Act：結果取得APIを実行
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+
+        // Assert：レスポンスを検証
+        $response->assertOk();
+
+        $response->assertJsonPath(
+            'navigation.course_id',
+            $course->id
+        );
+
+        $response->assertJsonPath(
+            'navigation.next_lesson_id',
+            $nextLesson->id
+        );
+    }
+
+    public function test_quiz_result_returns_next_lesson_in_next_unit(): void
+    {
+        // Arrange：ユーザーと現在のレッスンを作成
+        $user = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        // 現在のUnitとCourseを取得
+        $unit = $lesson->unit;
+        $course = $unit->course;
+
+        // 次のUnitを作成
+        $nextUnit = Unit::create([
+            'course_id' => $course->id,
+            'title' => 'Daily Conversation',
+            'order_number' => 2,
+        ]);
+
+        // 次のUnitの2番目のレッスンを先に作成
+        Lesson::create([
+            'unit_id' => $nextUnit->id,
+            'title' => 'Nice to meet you',
+            'order_number' => 2,
+        ]);
+
+        // 次のUnitの最初のレッスンを作成
+        $nextLesson = Lesson::create([
+            'unit_id' => $nextUnit->id,
+            'title' => 'How are you?',
+            'order_number' => 1,
+        ]);
+
+        // 完了済みのクイズ結果を作成
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $user->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'completed';
+        $quizResult->total_questions = 1;
+        $quizResult->correct_count = 1;
+        $quizResult->wrong_count = 0;
+        $quizResult->score = 100;
+        $quizResult->xp_earned = 10;
+        $quizResult->completed_at = now();
+        $quizResult->save();
+
+        // Act：結果取得APIを実行
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+
+        // Assert：レスポンスを検証
+        $response->assertOk();
+
+        $response->assertJsonPath(
+            'navigation.course_id',
+            $course->id
+        );
+
+        $response->assertJsonPath(
+            'navigation.next_lesson_id',
+            $nextLesson->id
+        );
+    }
+
+    public function test_quiz_result_returns_null_for_last_lesson(): void
+    {
+        // Arrange：ユーザーとレッスンを作成
+        $user = User::factory()->create();
+        $lesson = $this->createLesson();
+
+        $course = $lesson->unit->course;
+
+        // 別のCourseを作成
+        $otherCourse = Course::create([
+            'title' => 'Business English',
+            'description' => 'Learn business English.',
+            'difficulty' => 'beginner',
+        ]);
+
+        // 別のCourseのUnitを作成
+        $otherUnit = Unit::create([
+            'course_id' => $otherCourse->id,
+            'title' => 'Business Greetings',
+            'order_number' => 1,
+        ]);
+
+        // 別のCourseのLessonを作成
+        Lesson::create([
+            'unit_id' => $otherUnit->id,
+            'title' => 'Business Introduction',
+            'order_number' => 1,
+        ]);
+
+        // 完了済みのクイズ結果を作成
+        $quizResult = new QuizResult;
+        $quizResult->user_id = $user->id;
+        $quizResult->lesson_id = $lesson->id;
+        $quizResult->status = 'completed';
+        $quizResult->total_questions = 1;
+        $quizResult->correct_count = 1;
+        $quizResult->wrong_count = 0;
+        $quizResult->score = 100;
+        $quizResult->xp_earned = 10;
+        $quizResult->completed_at = now();
+        $quizResult->save();
+
+        // Act：結果取得APIを実行
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson("/api/quiz-results/{$quizResult->id}");
+
+        // Assert：レスポンスを検証
+        $response->assertOk();
+
+        $response->assertJsonPath(
+            'navigation.course_id',
+            $course->id
+        );
+
+        $response->assertJsonStructure([
+            'navigation' => [
+                'next_lesson_id',
+            ],
+        ]);
+
+        $response->assertJsonPath(
+            'navigation.next_lesson_id',
+            null
+        );
     }
 }
