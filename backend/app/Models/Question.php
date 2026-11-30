@@ -6,7 +6,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-
 class Question extends Model
 {
     protected $fillable = [
@@ -25,5 +24,12 @@ class Question extends Model
     public function answers(): HasMany
     {
         return $this->hasMany(Answer::class);
+    }
+
+    // 正解の選択肢のみ取得する
+    public function correctAnswers(): HasMany
+    {
+        return $this->hasMany(Answer::class)
+            ->where('is_correct', true);
     }
 }
