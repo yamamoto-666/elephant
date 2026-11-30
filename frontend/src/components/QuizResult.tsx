@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import type {
    QuizResultData,
-   QuizNavigation, 
+   QuizNavigation,
   } from '@/types/quiz';
 
 // クイズ結果画面が受け取るデータの型
