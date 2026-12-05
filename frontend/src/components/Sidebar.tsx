@@ -6,7 +6,6 @@ import Link from "next/link";
 import AuthStatus from '@/components/AuthStatus';
 
 const upcomingMenus = [
-  "Progress",
   "Review",
   "Vocabulary",
   "Favorites",
@@ -75,6 +74,14 @@ export default function Sidebar() {
           className="flex min-h-12 w-full items-center justify-center rounded-xl px-3 text-center text-base font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           Courses
+        </Link>
+
+        <Link
+          href="/progress"
+          onClick={closeMenu}
+          className="flex min-h-12 w-full items-center justify-center rounded-xl px-3 text-center text-base font-medium hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          Progress
         </Link>
 
         {upcomingMenus.map((menu) => (
