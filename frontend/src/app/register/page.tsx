@@ -14,7 +14,7 @@ type ValidationResponse = {
 };
 
 const inputClassName =
-  'mt-3 min-h-12 w-full rounded-lg border border-slate-400 bg-white px-4 py-3 text-base focus:border-violet-600 focus:outline-none focus:ring-2 focus:ring-violet-200';
+  'mt-1.5 min-h-11 w-full rounded-lg border border-slate-400 bg-white px-3 py-2 text-base focus:border-violet-600 focus:outline-none focus:fing-violet-200';
 
 export default function RegisterPage() {
   const [name, setName] = useState('');
@@ -139,32 +139,32 @@ export default function RegisterPage() {
   ] as const;
 
   return (
-    <SidebarLayout className='bg-white px-5 py-10 text-slate-900 sm:px-10 lg:px-16'>
+    <SidebarLayout className='bg-white px-4 py-5 text-slate-900 sm:px-8 lg:px-12'>
       <section
         aria-labelledby='register-title'
-        className='mx-auto w-full max-w-2xl'
+        className='mx-auto w-full max-w-lg'
       >
         <div className='flex items-center justify-center gap-3'>
           <Image
             src='/images/logo-no-title.png'
             alt=''
-            width={56}
-            height={56}
-            className='h-12 w-12 rounded-xl sm:h-14 sm:w-14'
+            width={44}
+            height={44}
+            className='h-10 w-10 rounded-xl sm:h-11 sm:w-11'
           />
-          <span className='text-xl font-medium sm:text-3xl'>
+          <span className='text-xl font-medium sm:text-2xl'>
             Elephant English
           </span>
         </div>
 
         <h1
           id='register-title'
-          className='mt-5 text-center text-3xl font-extrabold tracking-tight sm:text-4xl'
+          className='mt-3 text-center text-2xl font-extrabold tracking-tight sm:text-3xl'
         >
           Create your account
         </h1>
 
-        <p className='mt-3 text-center text-sm text-slate-600 sm:text-base'>
+        <p className='mt-1.5 text-center text-sm text-slate-600 sm:text-base'>
           Start your English journey today.
         </p>
 
@@ -188,7 +188,7 @@ export default function RegisterPage() {
             <form
               onSubmit={handleSubmit}
               aria-busy={isSubmitting}
-              className='mt-10 space-y-6'
+              className='mt-5 space-y-3'
             >
               {fields.map((field) => {
                 const messages = fieldErrors?.[field.id];
@@ -197,7 +197,7 @@ export default function RegisterPage() {
                   <div key={field.id}>
                     <label
                       htmlFor={field.id}
-                      className='block text-base font-medium'
+                      className='block text-sm font-medium'
                     >
                       {field.label}
                     </label>
@@ -251,19 +251,19 @@ export default function RegisterPage() {
               <button
                 type='submit'
                 disabled={isSubmitting}
-                className='min-h-12 w-full rounded-lg bg-violet-600 px-4 py-3 font-bold text-white hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
+                className='min-h-11 w-full rounded-lg bg-violet-600 px-4 py-2 font-bold text-white hover:bg-violet-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60'
               >
                 {isSubmitting ? 'Creating account…' : 'Sign up'}
               </button>
             </form>
 
-            <div className='my-9 flex items-center gap-4'>
+            <div className='my-4 flex items-center gap-3'>
               <div aria-hidden='true' className='h-px flex-1 bg-slate-300' />
               <span className='text-sm text-slate-500'>or continue with</span>
               <div aria-hidden='true' className='h-px flex-1 bg-slate-300' />
             </div>
 
-            <div className='space-y-4'>
+            <div className='space-y-2'>
               {[
                 { name: 'Apple', image: '/images/auth/apple.png' },
                 { name: 'Google', image: '/images/auth/google.jpeg' },
@@ -272,7 +272,7 @@ export default function RegisterPage() {
                   key={provider.name}
                   type='button'
                   disabled
-                  className='grid min-h-14 w-full cursor-not-allowed grid-cols-[28px_1fr_auto] items-center gap-3 rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-700'
+                  className='grid min-h-11 w-full cursor-not-allowed grid-cols-[24px_1fr_auto] items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-700'
                 >
                   <Image
                     src={provider.image}

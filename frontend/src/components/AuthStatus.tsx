@@ -9,13 +9,19 @@ type AuthUser = {
   name: string;
 };
 
-type AuthState = 
+type AuthState =
   | { status: 'loading'}
   | { status: 'guest'}
   | { status: 'authenticated'; user: AuthUser }
   | { status: 'error'};
 
-  export default function AuthStatus() {
+type AuthStatusProps = {
+  variant?: 'sidebar' | 'header';
+};
+
+  export default function AuthStatus({
+    variant = 'sidebar',
+  }: AuthStatusProps) {
     const [auth, setAuth] = useState<AuthState>({ status: 'loading' });
 
     const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -109,6 +115,78 @@ type AuthState =
         }
       }
 
+      if (variant === 'header') {
+        if (auth.status === 'loading') {
+          return (
+            <p
+              className='text-sm text-white/70'
+              role='status'
+            >
+              Loading...
+            </p>
+          );
+        }
+
+        if (auth.status === 'error') {
+          return (
+            <p
+              role='alert'
+              className='text-sm text-white/70'
+            >
+              Unable to check login status.
+            </p>
+          );
+        }
+
+        if (auth.status === 'guest') {
+          return (
+            <div className="flex items-center gap-3 sm:gap-6">
+              <Link
+                href='/login'
+                className='text-sm font-semibold hover:opacity-75'
+              >
+                Login
+              </Link>
+
+              <Link
+                href='/register'
+                className='rounded-lg bg-white px-4 py-2 text-sm font-semibold text-[#6645F5] transition-colors hover:bg-violet-50'
+              >
+                Sign up
+              </Link>
+            </div>
+          );
+        }
+
+        return (
+          <div>
+            <div className="flex items-center gap-3 sm:gap-4">
+              <span className="max-w-32 truncate text-sm font-medium">
+                {auth.user.name}
+              </span>
+
+              <button
+                type='button'
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className='rounded-lg border border-white/40 px-3 py-2 text-sm font-semibold transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-60'
+              >
+                {isLoggingOut ? 'Logging out ...' : 'Logout'}
+              </button>
+            </div>
+
+            {logoutError && (
+              <p
+                className="mt-1 text-xs text-white"
+                role="alert"
+              >
+                {logoutError}
+              </p>
+            )}
+          </div>
+        );
+      }
+
       if (auth.status === 'loading') {
     return (
       <p role='status' className='text-center text-sm text-white/70'>
@@ -150,7 +228,7 @@ type AuthState =
         </p>
       )}
 
-      <button 
+      <button
         type="button"
         onClick={handleLogout}
         disabled={isLoggingOut}
