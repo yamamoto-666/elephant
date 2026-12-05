@@ -454,6 +454,17 @@ function LessonQuizContent({ id }: { id: string }) {
             </div>
           )}
 
+          {/* クイズ終了エラー */}
+
+          {finishError && (
+            <p
+              role='alert'
+              className='mt-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700'
+            >
+              {finishError}
+            </p>
+          )}
+
           {/* クイズ終了ボタン */}
           {isSubmitted &&
             currentQuestionIndex === totalQuestions -1 &&
