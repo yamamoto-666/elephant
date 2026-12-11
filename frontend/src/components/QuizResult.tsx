@@ -20,6 +20,15 @@ export default function QuizResult({ result, navigation }: QuizResultProps) {
   const [expandedAnswerId, setExpandedAnswerId] =
     useState<number | null>(null);
 
+  //復習クイズかどうか判定
+  const isReviewMode = result.quiz_type === 'review';
+
+  // 正解率を百分率で計算
+  const accuracy =
+    result.total_questions > 0
+      ? Math.round((result.correct_count / result.total_questions) * 100)
+      : 0;
+
   // Reviewの開閉処理
   function toggleReview(answerId: number) {
     setExpandedAnswerId((currentId) =>
@@ -39,43 +48,57 @@ export default function QuizResult({ result, navigation }: QuizResultProps) {
         </h1>
 
         <p className="mt-2 text-2xl font-bold text-slate-900">
-          You completed the lesson.
+          {isReviewMode
+            ? 'You completed the review.'
+            : 'You completed the lesson.'
+          }
         </p>
       </div>
 
       {/* 成績カード */}
-      <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-3">
+      <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
 
-        {/* 正答率 */}
+        {/* 正解数 */}
         <div className="rounded-xl bg-slate-100 p-6 text-center">
-          <h2 className="text-xl font-bold">
+          <h2 className="text-lg font-bold">
+            Correct Answers
+          </h2>
+
+          <p className="mt-4 text-3xl font-bold text-green-600">
+            {result.correct_count}/{result.total_questions}
+          </p>
+        </div>
+
+        {/* 不正解数 */}
+        <div className="rounded-xl bg-slate-100 p-6 text-center">
+          <h2 className="text-lg font-bold">
+            Incorrect Answers
+          </h2>
+
+          <p className="mt-4 text-3xl font-bold text-red-600">
+            {result.wrong_count}/{result.total_questions}
+          </p>
+        </div>
+
+        {/* 正解率 */}
+        <div className="rounded-xl bg-slate-100 p-6 text-center">
+          <h2 className="text-lg font-bold">
             Accuracy
           </h2>
 
-          <p className="mt-4 text-3xl font-bold">
-            {result.score}%
+          <p className="mt-4 text-3xl font-bold text-violet-600">
+            {accuracy}%
           </p>
         </div>
 
         {/* 獲得XP */}
         <div className="rounded-xl bg-slate-100 p-6 text-center">
-          <h2 className="text-xl font-bold">
+          <h2 className="text-lg font-bold">
             XP Earned
           </h2>
 
-          <p className="mt-4 text-3xl font-bold">
-            +{result.xp_earned}XP
-          </p>
-        </div>
-
-        {/* 間違えた問題 */}
-        <div className="rounded-xl bg-slate-100 p-6 text-center">
-          <h2 className="text-xl font-bold">
-            Incorrect Answers
-          </h2>
-
-          <p className="mt-4 text-3xl font-bold">
-            {result.wrong_count}/{result.total_questions}
+          <p className="mt-4 text-3xl font-bold text-violet-600">
+            +{result.xp_earned} XP
           </p>
         </div>
 
@@ -198,14 +221,20 @@ export default function QuizResult({ result, navigation }: QuizResultProps) {
       <div className="mt-12 flex flex-wrap items-center justify-between gap-4">
         {/* コース詳細画面へ戻る */}
         <Link
-          href={`/courses/${navigation.course_id}`}
-          className='inline-flex items-center gap-2 rounded-lg border border-slate-300 px-6 py-3 font-semibold text-slate-700 transition-colors hover:bg-slate-100'
+          href={
+            isReviewMode
+              ? '/review'
+              : `/courses/${navigation.course_id}`
+          }
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-6 py-3 font-semibold text-slate-700 transition-colors hover:bg-slate-100"
         >
-          ← Back to Course
+          {isReviewMode
+            ? '← Back to Review'
+            : '← Back to Course'}
         </Link>
 
         {/* 次のレッスンが存在する場合のみ表示する */}
-        {navigation.next_lesson_id !== null && (
+        {!isReviewMode && navigation.next_lesson_id !== null && (
           <Link
             href={`/lessons/${navigation.next_lesson_id}/quiz`}
             className='ml-auto inline-flex items-center gap-2 rounded-lg bg-violet-600 px-6 py-3 font-semibold text-white transition-colors hover:bg-violet-700'

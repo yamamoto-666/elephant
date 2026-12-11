@@ -7,10 +7,10 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
-
 
 #[Fillable([
     'name',
@@ -19,8 +19,8 @@ use Laravel\Sanctum\HasApiTokens;
     'avatar',
     'introduction',
     'english_level',
-    ])]
-#[Hidden(['password','remember_token',])]
+])]
+#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -39,5 +39,10 @@ class User extends Authenticatable
             'xp' => 'integer',
             'level' => 'integer',
         ];
+    }
+
+    public function questionBookmarks(): HasMany
+    {
+        return $this->hasMany(QuestionBookmark::class);
     }
 }

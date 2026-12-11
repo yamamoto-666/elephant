@@ -1,3 +1,6 @@
+//クイズの種類
+export type QuizType = 'normal' | 'review';
+
 // ユーザーの回答履歴
 export type QuizUserAnswer = {
   id: number;
@@ -28,6 +31,7 @@ export type QuizUserAnswer = {
 export type QuizResultData = {
   id: number;
   lesson_id: number;
+  quiz_type: QuizType;
   status: 'completed';
   total_questions: number;
   correct_count: number;
@@ -48,4 +52,29 @@ export type QuizNavigation = {
 export type QuizResultResponse = {
   quiz_result: QuizResultData;
   navigation: QuizNavigation;
+};
+
+//進行中のクイズ取得API
+export type QuizActiveResponse = {
+  quiz_result_id: number | null;
+};
+
+//保存済みの回答
+export type QuizSessionAnswer = {
+  question_id: number;
+  answer_id: number;
+  is_correct: boolean;
+};
+
+//クイズの進行状況取得API
+export type QuizSessionResponse = {
+  quiz_result_id: number;
+  lesson_id: number;
+  quiz_type: 'normal' | 'review';
+  status: 'in_progress';
+  total_questions: number;
+  answered_count: number;
+  correct_count: number;
+  wrong_count: number;
+  user_answers: QuizSessionAnswer[];
 };

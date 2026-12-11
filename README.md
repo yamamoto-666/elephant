@@ -1,16 +1,77 @@
 # 🐘 Elephant — English Learning Application
 
-Elephantは、日本語話者向けの英語学習Webアプリケーションです。コースとレッスンを選んで4択クイズに挑戦し、回答ごとの正誤と最終スコアを確認できます。フロントエンドはNext.js、バックエンドはLaravelで開発しています。
+![Next.js](https://img.shields.io/badge/Next.js-16.4.5-black)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20)
+![PHP](https://img.shields.io/badge/PHP-8.5-777BB4)
+![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
+![Tests](https://img.shields.io/badge/Tests-165%20passed-brightgreen)
 
-学習履歴の保存・XP付与・進捗集計のAPIも実装済みです。現在のクイズ画面は履歴を保存しない単問採点APIを使用しており、学習履歴・XPのAPIとの接続は今後の開発項目です。
+## アプリケーション概要
 
-![クイズの回答判定と結果：5問中4問正解、正解率80%](docs/screenshots/quiz-result.png)
+Elephantは、日本語話者向けの英語学習Webアプリケーションです。
 
-**操作の流れ：** コース一覧 → Daily English → レッスンを選択 → クイズ
+コースやレッスンを選択して4択クイズに挑戦し、
+回答履歴、学習進捗、経験値（XP）、連続学習日数を管理できます。
 
-4つの選択肢から回答を選び、「Check Answer」で正誤を確認します。全問回答後にはスコアを表示し、「Try Again」で再挑戦できます。画像は5問中4問正解（80%）の表示例です。
+また、間違えた問題やブックマークした問題を対象とした
+復習機能を備えています。
+
+フロントエンドにはNext.js・TypeScript、
+バックエンドにはLaravel、
+データベースにはPostgreSQLを採用しています。
+
+## 開発背景・目的
+
+自身の英語学習経験をもとに、
+学習の継続と効率的な復習を支援するアプリケーションとして
+Elephantを個人開発しています。
+
+機能の実装だけではなく、API設計、データベース設計、
+認証・認可、データの整合性、セキュリティ、
+自動テストを重視して開発しています。
+
+## 開発実績
+
+2026年12月11日時点
+
+| 項目 | 実績 |
+| --- | --- |
+| REST API | 21エンドポイント |
+| 自動テスト | 165件成功 |
+| Assertions | 1,215件 |
+| 並行処理テスト | 5件成功 |
+| API認証 | Laravel Sanctum |
+| Rate Limiting | 全21 APIに適用 |
+| TypeScript | エラー0件 |
+| ESLint | エラー・警告0件 |
+| Production Build | 成功 |
+
+## 主な機能
+
+- ユーザー登録・ログイン・ログアウト
+- コース検索・難易度フィルター
+- レッスン別の4択クイズ
+- 回答の正誤判定
+- クイズの途中再開
+- 回答履歴・スコアの保存
+- 経験値（XP）・レベル管理
+- 学習進捗ダッシュボード
+- コース別の達成率
+- 直近7日間の学習活動
+- 連続学習日数（Study Streak）
+- 誤答に基づく復習対象の抽出
+- 問題のブックマーク
+- 誤答・ブックマークを対象とした復習クイズ
+- ゲストユーザー向けクイズ
+
+未ログインの場合もクイズに挑戦できますが、
+回答履歴・XPは保存されません。
 
 ## 画面紹介
+
+掲載画像はローカル開発環境で撮影しました。クイズ結果・復習クイズ・学習活動の3枚は2026年12月11日に更新しています。学習データは各画像の撮影時点の表示例です。
 
 コースを選び、ユニット内のレッスンから4択クイズに進みます。回答後は正誤を確認でき、全問回答すると正解数・正解率が表示されます。
 
@@ -30,7 +91,7 @@ Elephantは、日本語話者向けの英語学習Webアプリケーションで
 
 ユニットごとにレッスン一覧を表示し、「Start」からクイズを開始できます。画像では「Greetings」のレッスンと「Shopping and Dining」のユニットを表示しています。
 
-コース概要には仮データが残っており、画像内の「Daily Conversation」「12 Lessons」「30%」は実際のデモ教材名・レッスン数・学習進捗を反映していません。Seederで登録する教材は「Daily English」、2ユニット・6レッスンです。
+コース名・説明・難易度・レッスン数をAPIから取得しています。画像はSeederで登録する「Daily English」、2ユニット・6レッスンのデモ教材です。コース詳細の進捗バーはまだ固定値（30%）で、実際の進捗は学習進捗画面で確認します。
 
 ![コース詳細：ユニットとレッスン一覧](docs/screenshots/course-detail.png)
 
@@ -40,28 +101,78 @@ Elephantは、日本語話者向けの英語学習Webアプリケーションで
 
 <img src="docs/screenshots/courses-mobile.png" alt="モバイルでのコース一覧：上部メニューと縦並びのコースカード" width="360">
 
+### クイズ回答画面
+
+4択から回答を選び、「Check Answer」で正誤を確認します。画像はゲストユーザーでの正解時の表示です。
+
+![クイズ回答画面：選択した回答と正解のフィードバック](docs/screenshots/quiz.png)
+
+### クイズ結果
+
+ログイン後に完了したクイズの正解数・不正解数・正解率（Accuracy）・獲得XP・回答一覧を確認できます。コースへ戻る操作と、次のレッスンへの移動に対応しています。画像は5問全問正解・正解率100%・獲得XP 0の表示例です。同じレッスンでXPを獲得済みの場合、再挑戦ではXPを付与しません。
+
+![クイズ結果：5問全問正解・正解率100%・獲得XP・回答一覧](docs/screenshots/quiz-result.png)
+
+
+### 学習進捗
+
+合計XP・レベル・完了レッスン数・平均スコアと、コース別の達成率を確認できます。
+
+![学習進捗：基本統計とコース別の達成率](docs/screenshots/progress-overview.png)
+
+### 学習活動
+
+「Learning」では直近7日間の学習活動を棒グラフで確認し、完了クイズ数と獲得XPを切り替えられます。画像はCompleted Quizzesを選択した状態で、日別の完了回数と合計8回を表示しています。
+
+![学習活動：直近7日間の完了クイズ数の棒グラフ](docs/screenshots/progress-activity.png)
+
+### 連続学習日数
+
+「Study streak」では現在の連続学習日数、今週の学習状況、30日目標への進捗を確認できます。
+
+![連続学習日数：今週の学習状況と30日目標](docs/screenshots/progress-streak.png)
+
+### 復習画面
+
+誤答・ブックマークをレッスン別にまとめ、All・Mistakes・Bookmarksで対象を切り替えられます。画像はクイズ回答前に撮影した復習対象の表示例です。
+
+![復習画面：対象問題数・誤答数・ブックマーク数とレッスン一覧](docs/screenshots/review.png)
+
+### 復習クイズ
+
+「Start Review」から、選択したレッスンの誤答・ブックマークを対象とする復習クイズを開始できます。出題画面は`reviewId`のセッションを検証し、そのセッションに保存された対象問題だけを取得します。画像は「Review Quiz」と表示された3問の復習クイズです。
+
+![復習クイズ：Review Quiz表示と対象問題の出題](docs/screenshots/review-quiz.png)
+
 ## 現在の実装状況
 
 | 機能 | 実装状況 |
 | --- | --- |
 | トップページ | サービス紹介・学習機能の紹介画面を実装 |
 | コース一覧 | APIから取得し、コース名検索・難易度フィルター・再読み込みに対応 |
-| コース詳細 | タイトル・説明・画像は仮データ。進捗率は仮の固定値（30%）で、実際の学習進捗とは連動していません。ユニット・レッスン一覧はAPIから取得 |
+| コース詳細 | コース情報・ユニット・レッスン一覧をAPIから取得。画像はフロントエンドで指定し、進捗バーのみ固定値（30%） |
 | クイズ画面 | APIから問題・選択肢を取得し、回答の正誤判定、次の問題への移動、スコア表示、再挑戦に対応 |
-| ユーザー認証 | 登録・ログイン・ログアウトのバックエンド処理と、登録・ログイン画面からのセッション認証を実装 |
-| 学習履歴・XP | 認証付きのクイズ開始・回答保存・終了APIを実装。現在のクイズ画面からは未接続 |
-| 学習進捗 | 合計XP・レベル・完了レッスン数・平均スコアを返すAPIを実装。画面は未実装 |
-| 復習 | 完了済みクイズの誤答を問題単位で重複除外して返すAPIを実装。画面は未実装 |
+| ユーザー認証 | 登録・ログイン画面、ログイン状態・ユーザー名の表示、ログアウトに対応 |
+| 学習履歴・XP | ログイン時のクイズ開始・回答保存・終了APIを画面に接続済み。完了時に採点・XP付与 |
+| クイズ結果 | 正解数・不正解数・正解率・獲得XP・回答一覧・誤答の正解と解説を表示。次のレッスンへの移動に対応 |
+| 学習進捗 | API・画面とも実装済み。基本統計・コース別進捗・7日間の学習活動・連続学習日数を表示 |
+| 復習対象の抽出 | 完了済みクイズの最新回答が不正解の問題を取得し、ブックマークと合わせてレッスン別に集計するAPIと専用画面を実装 |
+| 問題のブックマーク | 一覧・追加・解除APIとクイズ画面のブックマーク操作を実装 |
+| 復習クイズ | 対象問題を保存した復習セッションを開始し、対象問題のみの出題・回答保存・完了・結果表示に対応 |
 
-現在のクイズ画面は、履歴を保存しない単問採点APIを使用しています。画面で全問回答しても、学習履歴の保存やXPの付与は行われません。また、トップページで紹介しているAI英会話は未実装です。
+未ログインのクイズは履歴・XPを保存しません。ログイン時は開始記録・セッションの取得後に回答でき、取得に失敗した場合はエラーと再試行を表示します。「Finish Quiz」で完了した通常クイズが学習進捗へ反映されます。復習クイズはXP付与・通常クイズの進捗集計の対象外です。トップページで紹介しているAI英会話は未実装です。
 
 ## バックエンドの設計
 
 - **回答の検証：** クイズの所有者・進行状態、問題とレッスンの関連、選択肢と問題の関連、同じ問題への重複回答を確認します。別の問題に属する選択肢の送信は拒否します。
 - **クイズ完了：** 全問回答を条件に、正解率を100点満点のスコアとして保存します。
-- **XP付与：** 正解1問につき10XP。同じユーザー・レッスンにXP付与済みの結果がある場合、再挑戦では付与しません。0XPだった場合は付与済みにならず、次回以降に獲得できます。
+- **XP付与：** 通常クイズの正解1問につき10XP。復習クイズには付与しません。同じユーザー・レッスンにXP付与済みの結果がある場合、再挑戦では付与しません。0XPだった場合は付与済みにならず、次回以降に獲得できます。
 - **データ更新：** 完了処理をトランザクションでまとめ、ユーザーとクイズ結果に`lockForUpdate()`を指定しています。実際のロック動作は使用するDBに依存します。
-- **進捗集計：** 完了済みクイズからレッスン数を重複除外して集計し、平均スコアを算出します。
+- **結果の取得：** 本人の完了済みクイズのみ取得でき、問題順の回答履歴・正解・解説と、同じコース内の次のレッスンIDを返します。
+- **進捗集計：** 完了済みの通常クイズを対象とし、復習クイズは除外します。完了レッスン数は重複除外し、平均スコアは再挑戦も含む完了済み通常クイズ全体から算出します。コース別進捗・直近7日間の日別完了回数とXP・連続学習日数も返します。
+- **日付の扱い：** 進捗APIは`timezone`を指定でき、未指定時はUTCで集計します。今日まだ学習していない場合は、昨日までの連続学習日数を維持します。現在の進捗画面はタイムゾーンを送信しないためUTC基準です。
+- **復習対象：** 本人の完了済みクイズに限定し、問題ごとの最新回答（`answered_at`、同時刻ならIDの降順）が不正解の場合だけ抽出します。後の完了済みクイズで正解した問題は誤答対象から外れます。
+- **ブックマーク・復習集計：** ブックマークはユーザー・問題単位で重複を防ぎます。誤答とブックマークを統合した総問題数は重複除外し、それぞれの件数・問題IDをレッスン別に返します。
 
 ## バックエンドのテスト
 
@@ -70,7 +181,22 @@ cd backend
 php artisan test
 ```
 
-**2026年11月22日時点：32テスト成功・160アサーション**
+**2026年12月11日実行結果：**
+
+| 環境 | 結果 | アサーション |
+| --- | --- | --- |
+| SQLite（インメモリ） | 160件成功・5件スキップ | 1,168件 |
+| PostgreSQL（専用テストDB） | 165件成功 | 1,215件 |
+
+SQLiteでスキップする5件は、PostgreSQLの行ロックを使う並行処理テストです。PostgreSQLテストは`elephant_testing`専用DBを使用し、接続先をテスト基底クラスで検証します。
+
+```bash
+# リポジトリのルートから実行
+docker compose exec backend php artisan test --compact
+docker compose exec backend ./vendor/bin/phpunit --configuration=phpunit.pgsql.xml
+```
+
+PostgreSQLテストには、`backend/phpunit.pgsql.xml`に指定された専用DBと接続権限をあらかじめ用意してください。
 
 主な検証内容：
 
@@ -83,6 +209,11 @@ php artisan test
 - 重複回答・未回答状態での終了の拒否
 - 採点・XP付与・同一レッスンでのXP再付与防止
 - ユーザーごとの進捗集計
+- 結果取得の所有者・完了状態の検証、回答順・正解・解説・次レッスンの取得
+- コース別進捗・7日間の学習活動・連続学習日数・不正なタイムゾーンの拒否
+- 最新の完了済み回答による誤答抽出、後から正解した問題・他ユーザー・進行中クイズの除外
+- ブックマークの追加・解除・重複防止・ユーザー間の分離
+- 復習対象の統合・重複除外・レッスン別集計、クイズ種別の判定
 - 初期データの件数・選択肢数・正解数・再実行時の重複防止
 
 ## 技術構成
@@ -92,8 +223,8 @@ php artisan test
 | 分類 | 技術 |
 | --- | --- |
 | フロントエンド | Next.js 16.4.5（App Router）、React 19.3.0、TypeScript 5 |
-| スタイリング | Tailwind CSS 4 |
-| バックエンド | PHP 8.3以上、Laravel 13（`^13.17`） |
+| スタイリング・グラフ | Tailwind CSS 4、Recharts 3 |
+| バックエンド | Laravel 13（`^13.17`）。現在の`composer.lock`でのインストールにはPHP 8.4.1以上が必要。DockerはPHP 8.5 |
 | 認証 | Laravel Sanctum 4、セッション・Cookie認証 |
 | データベース | Docker環境はPostgreSQL 17。Dockerを使わないローカル環境はSQLite（`.env.example`の既定値） |
 | テスト・静的チェック | PHPUnit 12、ESLint 9 |
@@ -106,18 +237,22 @@ Elephant/
 │   ├── app/
 │   │   ├── Http/Controllers/   # API・認証処理
 │   │   ├── Http/Resources/     # APIレスポンス整形
-│   │   └── Models/            # Eloquentモデル
+│   │   ├── Models/            # Eloquentモデル
+│   │   └── Services/          # 復習対象の抽出・集計
 │   ├── config/               # DB・セッション・CORSなどの設定
 │   ├── database/             # マイグレーション・Factory・Seeder
 │   ├── routes/               # api.php / web.php
-│   └── tests/                # 認証・クイズ・学習進捗などのテスト
+│   └── tests/                # 認証・クイズ・進捗・復習・ブックマークのテスト
 ├── frontend/
 │   ├── public/images/        # ロゴ・コース画像など
 │   └── src/
-│       ├── app/              # トップ・コース・クイズ画面
+│       ├── app/              # トップ・認証・コース・クイズ・結果・進捗画面
 │       ├── components/       # 共通UI
-│       ├── data/             # コース詳細用の仮データ
+│       ├── data/             # 旧コース仮データ（現在の詳細画面では未使用）
+│       ├── lib/              # API URL・CSRF Cookie取得
 │       └── types/            # 型定義
+├── docs/screenshots/         # README掲載用の画面画像
+├── compose.yaml             # 開発用Docker構成
 └── README.md
 ```
 
@@ -139,7 +274,10 @@ PostgreSQLの`POSTGRES_PASSWORD`は、DBボリュームを最初に初期化す�
 # 1. 環境変数ファイルを用意(初回のみ)
 cp .env.example .env
 cp backend/.env.example backend/.env
-echo "NEXT_PUBLIC_API_BASE_URL=http://localhost:8000" > frontend/.env.local
+cat > frontend/.env.local <<'EOF'
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+NEXT_PUBLIC_API_URL=http://localhost:8000
+EOF
 
 # 2. 直下の .env の POSTGRES_PASSWORD を任意の値に変更し、
 #    backend/.env のDB設定をDocker用に書き換える(下の表を参照)
@@ -188,7 +326,7 @@ DBのヘルスチェックも`POSTGRES_USER`と`POSTGRES_DB`を参照します�
 
 ### 必要な環境
 
-- PHP 8.3以上とComposer
+- PHP 8.4.1以上とComposer（Docker環境はPHP 8.5。`composer.json`の指定は`^8.3`ですが、現在のロック済み依存関係は8.4.1以上を要求します）
 - SQLiteを利用できるPHP環境（PDO SQLite）
 - Node.js 20.9以上とnpm
 
@@ -219,7 +357,10 @@ APIの確認先：`http://localhost:8000/api/courses`
 cd frontend
 npm ci
 # 初回のみ。既存ファイルがある場合は上書きせず設定を編集してください
-echo "NEXT_PUBLIC_API_BASE_URL=http://localhost:8000" > .env.local
+cat > .env.local <<'EOF'
+NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+NEXT_PUBLIC_API_URL=http://localhost:8000
+EOF
 npm run dev
 ```
 
@@ -233,14 +374,34 @@ npm run dev
 | `/courses` | コース一覧・検索・難易度フィルター |
 | `/courses/{id}` | コース詳細・ユニット・レッスン一覧 |
 | `/lessons/{id}/quiz` | レッスンのクイズ |
+| `/quiz-results/{id}` | 保存済みクイズ結果・回答の振り返り（ログイン必須） |
+| `/progress` | 学習進捗ダッシュボード（ログイン必須） |
+| `/review` | 誤答・ブックマーク一覧と復習クイズ開始（ログイン必須） |
+
+登録後はログイン画面でログインしてください。学習記録を確認するには、レッスンの全問に回答し、「Finish Quiz」で結果画面に移動した後、`/progress`を開きます。
 
 ### 接続設定と現時点の制約
 
 - API接続先は`frontend/.env.local`の`NEXT_PUBLIC_API_BASE_URL`で設定し、`frontend/src/lib/api.ts`でURLを組み立てます。開発環境では`http://localhost:8000`を指定してください。
+- 進捗画面のみ`NEXT_PUBLIC_API_URL`を参照します（未設定時は`http://localhost:8000`）。現時点では両方の環境変数に同じAPI接続先を設定してください。
 - 現在の`backend/config/cors.php`は、`http://localhost:3000`からの通信とCookie送信を許可しています。フロントエンドを別のホスト・ポートで起動する場合は設定の調整が必要です。
 - クイズの回答送信では、`/sanctum/csrf-cookie`からCookieを取得してCSRFトークンを送信します。画面は`localhost:3000`で開いてください。
-- コース詳細は`frontend/src/data/courses.ts`のIDを参照します。API側にだけ存在するコースは、一覧に表示されても詳細画面で見つからない場合があります。
+- コース詳細はAPIのデータを利用しますが、詳細画面の進捗バーは固定値です。学習進捗画面のコース別進捗は実データを反映します。
+- クイズは認証確認・問題取得・開始記録とセッションの取得中に読み込み表示を行います。初期化に失敗した場合はエラー画面から再試行できます。
 - CORSの対象には`api/*`・`sanctum/csrf-cookie`に加え、`login`・`register`・`logout`も含まれています。登録・ログイン画面はCSRFトークンとCookieを送信して認証APIに接続します。
+
+### 既存環境を更新する場合
+
+今回追加された復習検索用インデックス・`quiz_type`・問題ブックマーク用テーブル・クイズ出題対象の中間テーブルを反映するため、既存の環境変数とDBを保持したままマイグレーションを実行します。
+
+```bash
+# Docker環境（リポジトリのルートで実行）
+docker compose exec backend php artisan migrate
+
+# ローカル環境（上の代わりに実行）
+cd backend
+php artisan migrate
+```
 
 ## デモ用学習データ
 
@@ -276,10 +437,26 @@ APIルートは`backend/routes/api.php`、登録・ログイン・ログアウ�
 | --- | --- | --- |
 | GET | `/api/user` | 認証中のユーザー |
 | POST | `/api/lessons/{lesson}/quiz/start` | クイズ開始・`quiz_result_id`の発行 |
+| GET | `/api/lessons/{lesson}/quiz/active` | 進行中の通常クイズのIDを取得 |
+| GET | `/api/quiz-results/{quizResult}/questions` | セッションに保存された出題問題・選択肢を取得 |
+| GET | `/api/quiz-results/{quizResult}/session` | 途中再開用の進行状況・回答履歴を取得 |
 | POST | `/api/quiz-results/{quizResult}/answers` | `question_id`・`answer_id`を受け取り回答を保存 |
 | POST | `/api/quiz-results/{quizResult}/finish` | クイズ完了・採点・XP付与 |
-| GET | `/api/progress` | 合計XP・レベル・完了レッスン数・平均スコア |
-| GET | `/api/reviews/questions` | 完了済みクイズで間違えた問題の取得 |
+| GET | `/api/quiz-results/{quizResult}` | 本人の完了済み結果・回答履歴・正解・解説・次レッスンの取得 |
+| GET | `/api/progress` | 基本統計・コース別進捗・7日間の学習活動・連続学習日数（任意の`timezone`に対応） |
+
+### 復習・ブックマーク（`auth:sanctum`による認証が必要）
+
+| Method | Endpoint | 内容 |
+| --- | --- | --- |
+| GET | `/api/reviews/questions` | 完了済みクイズ内の最新回答が不正解の問題を`wrong_answers`で返す |
+| POST | `/api/reviews/lessons/{lesson}/start` | `type`（`all`・`mistakes`・`bookmarks`）で復習対象を選び、セッションを開始 |
+| GET | `/api/reviews/lessons` | 誤答とブックマークの重複を除き、全体集計`summary`とレッスン別の件数・問題IDを`lessons`で返す |
+| GET | `/api/bookmarks/questions` | 本人のブックマーク一覧を`bookmarks`で返す |
+| POST | `/api/questions/{question}/bookmark` | 問題をブックマーク（新規201・登録済み200） |
+| DELETE | `/api/questions/{question}/bookmark` | 本人のブックマークを解除（未登録でも200） |
+
+復習開始時に対象問題をセッションへ保存します。復習クイズも共通の問題取得・セッション取得・回答保存・完了・結果取得APIを使用します。
 
 ### 認証
 
@@ -296,19 +473,21 @@ APIルートは`backend/routes/api.php`、登録・ログイン・ログアウ�
 
 ```bash
 cd frontend
+npx tsc --noEmit
 npm run lint
 npm run build
+cd ..
+git diff --check
 ```
 
 現在、フロントエンド専用の自動テストスクリプトはありません。
 
 ## 今後の開発項目
 
-- コース詳細の仮データ・固定進捗率をAPIのデータに置き換える
-- クイズ画面を履歴保存・終了APIへ接続し、XPと進捗に反映する
+- コース詳細の固定進捗率を学習進捗APIのデータに置き換える
+- API接続先の環境変数を統一し、進捗画面から利用者のタイムゾーンを送信する
 - 中級・上級コースの学習コンテンツを追加する
-- 学習進捗・復習画面を実装する
-- 単問採点・復習APIやフロントエンドのテストを拡充する
+- フロントエンドの自動テストと、ログインからクイズ完了・進捗確認までのE2Eテストを整備する
 
 この個人開発を通じて、API設計、リレーショナルデータベース設計、認証・認可、トランザクション、テスト、フロントエンドとの連携を学んでいます。
 
