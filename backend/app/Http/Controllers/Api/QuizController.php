@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Controllers\Controller;
+use App\Models\QuizResult;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use App\Http\Controllers\Controller;
-use App\Models\User;
-use App\Models\QuizResult;
 
 class QuizController extends Controller
 {
@@ -31,14 +31,14 @@ class QuizController extends Controller
             // クイズの所有者を確認
             if ($quizResult->user_id !== $user->id) {
                 return response()->json([
-                    'message' => 'Forbidden.'
+                    'message' => 'Forbidden.',
                 ], 403);
             }
 
             // クイズが進行中か確認
             if ($quizResult->status !== 'in_progress') {
                 return response()->json([
-                    'message' => 'Quiz is not in progress.'
+                    'message' => 'Quiz is not in progress.',
                 ], 422);
             }
 
@@ -48,7 +48,7 @@ class QuizController extends Controller
             // 全問題に回答しているか確認
             if ($answeredCount !== $quizResult->total_questions) {
                 return response()->json([
-                    'message' => 'Please answer all questions before finishing.'
+                    'message' => 'Please answer all questions before finishing.',
                 ], 422);
             }
 
@@ -65,14 +65,25 @@ class QuizController extends Controller
                 ($correctCount / $quizResult->total_questions) * 100
             );
 
-            // 同じレッスンでXPを付与済みか確認
-            $previouslyAwarded = QuizResult::where('user_id', $quizResult->user_id)
-                ->where('lesson_id', $quizResult->lesson_id)
-                ->whereNotNull('xp_awarded_at')
-                ->exists();
+            // デフォルトではXPを付与しない
+            $earnedXp = 0;
 
-            // 正解1問につき10XP（初回付与のみ）
-            $earnedXp = $previouslyAwarded ? 0 : $correctCount * 10;
+            // 通常クイズのみの場合XPを付与
+            if ($quizResult->isNormal()) {
+                // 同じレッスンでXPを付与済みか確認
+                $previouslyAwarded = QuizResult::where(
+                    'user_id', $quizResult->user_id
+                )
+                    ->where('lesson_id', $quizResult->lesson_id)
+                    ->where('quiz_type', QuizResult::TYPE_NORMAL)
+                    ->whereNotNull('xp_awarded_at')
+                    ->exists();
+
+                // 正解一問につき１０XP（初回のみ付与）
+                $earnedXp = $previouslyAwarded
+                    ? 0
+                    : $correctCount * 10;
+            }
 
             // クイズ結果を更新
             $quizResult->correct_count = $correctCount;

@@ -1,10 +1,19 @@
 'use client';
 
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import SidebarLayout from '@/components/SidebarLayout';
-import { apiUrl, getCsrfToken } from '@/lib/api';
+import {
+  apiUrl,
+  getCsrfToken,
+  getBookmarks,
+  updateBookmark,
+  getActiveQuiz,
+  getQuizSession,
+ } from '@/lib/api';
+import BookmarkButton from '@/components/BookmarkButton';
+import type { QuizSessionResponse } from '@/types/quiz';
 
 type LessonQuestionsResponse = {
   data: {
@@ -33,7 +42,13 @@ type QuizFinishResponse = {
   };
 };
 
-function LessonQuizContent({ id }: { id: string }) {
+function LessonQuizContent({
+  id,
+  reviewId,
+ }: {
+  id: string;
+  reviewId: string | null;
+ }) {
   // ログイン済みのとき、クイズ1回分の「整理番号」を保持する（未ログインは null）
   const router = useRouter();
   const [quizResultId, setQuizResultId] = useState<number | null>(null);
@@ -41,6 +56,8 @@ function LessonQuizContent({ id }: { id: string }) {
   const [selectedAnswerId, setSelectedAnswerId] = useState<number | null>(null);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [correctCount, setCorrectCount] = useState(0);
+  const [answeredQuestionIds, setAnsweredQuestionIds] =
+    useState<number[]>([]);
   const [isCorrect, setIsCorrect] = useState(false);
   const [isChecking, setIsChecking] = useState(false);
   const [answerError, setAnswerError] = useState('');
@@ -58,90 +75,361 @@ function LessonQuizContent({ id }: { id: string }) {
 
   const [retryCount, setRetryCount] = useState(0);
 
-  // 問題を取得する
+
+// ブックマークの状態管理
+const [bookmarkedQuestionIds, setBookmarkedQuestionIds] =
+  useState<number[]>([]);
+const [canBookmark, setCanBookmark] =
+  useState(false);
+const [isBookmarkLoading, setIsBookmarkLoading] =
+  useState(true);
+const [isBookmarkUpdating, setIsBookmarkUpdating] =
+  useState(false);
+const [bookmarkError, setBookmarkError] =
+  useState('');
+const bookmarkUpdatingRef = useRef(false);
+
+// 問題の取得・クイズ開始・途中再開
+useEffect(() => {
+  const controller = new AbortController();
+  const signal = controller.signal;
+
+  async function initializeQuiz() {
+    try {
+      // ① ログイン状態の確認
+      const userResponse = await fetch(
+        apiUrl('/api/user'),
+        {
+          credentials: 'include',
+          headers: {
+            Accept: 'application/json',
+          },
+          cache: 'no-store',
+          signal,
+        }
+      );
+
+      if (
+        !userResponse.ok &&
+        userResponse.status !== 401
+      ) {
+        throw new Error(
+          `Failed to check authentication. (HTTP ${userResponse.status})`
+        );
+      }
+
+      const isAuthenticated = userResponse.ok;
+
+      //復習クイズかどうか判定
+      const isReview = reviewId !== null;
+
+      //復習セッションを保持
+      let reviewSession: QuizSessionResponse | null = null;
+
+      if (isReview) {
+        //復習クイズはログイン日っsう
+        if (!isAuthenticated) {
+          throw new Error(
+            'Please log in to start a review.'
+          );
+        }
+
+        //復習IDを検証
+        const parsedReviewId = Number(reviewId);
+
+        if (
+            !/^[1-9]\d*$/.test(reviewId) ||
+            !Number.isSafeInteger(parsedReviewId)
+          ) {
+            throw new Error('Invalid review ID.');
+          }
+
+          // 復習セッションを取得
+          reviewSession = await getQuizSession(
+            parsedReviewId,
+            signal
+          );
+
+          // クイズ種別とレッスンIDを検証
+          if (
+            reviewSession.quiz_type !== 'review' ||
+            reviewSession.lesson_id !== Number(id)
+          ) {
+            throw new Error('Invalid review session.');
+          }
+        }
+
+      // ② クイズ種別に応じて問題取得APIを切り替える
+      const questionsEndpoint = reviewSession
+        ? `/api/quiz-results/${reviewSession.quiz_result_id}/questions`
+        : `/api/lessons/${id}/questions`;
+
+      const questionsResponse = await fetch(
+        apiUrl(questionsEndpoint),
+        {
+          credentials: 'include',
+          headers: {
+            Accept: 'application/json',
+          },
+          cache: 'no-store',
+          signal,
+        }
+      );
+
+      if (signal.aborted) return;
+
+      if (questionsResponse.status === 404) {
+        setLoadStatus('notFound');
+        return;
+      }
+
+      if (!questionsResponse.ok) {
+        throw new Error(
+          'Failed to load questions.'
+        );
+      }
+
+      const questionsResult: LessonQuestionsResponse =
+        await questionsResponse.json();
+
+      const questions = questionsResult.data;
+
+      //復習セッションと出題問題の整合性を確認
+      if (
+        reviewSession &&
+        (
+          questions.length === 0 ||
+          questions.length !== reviewSession.total_questions
+        )
+      ) {
+        throw new Error('Invalid review questions.');
+      }
+
+      if (signal.aborted) return;
+
+      // ③ 未ログイン・問題が存在しない場合
+      if (!isAuthenticated || questions.length === 0) {
+        setApiQuestions(questions);
+        setQuizResultId(null);
+        setCurrentQuestionIndex(0);
+        setCorrectCount(0);
+        setAnsweredQuestionIds([]);
+        setSelectedAnswerId(null);
+        setIsSubmitted(false);
+        setIsCorrect(false);
+        setLoadStatus('ready');
+        return;
+      }
+
+      // ④ 進行中のクイズを確認
+      let activeQuizId: number | null;
+
+      if (reviewSession) {
+        //復習開始APIで作成済みIDを使用
+        activeQuizId = reviewSession.quiz_result_id;
+      } else {
+        //通常クイズの進行状況を確認
+        const activeQuiz = await getActiveQuiz(
+          Number(id),
+          signal
+        );
+
+        activeQuizId = activeQuiz.quiz_result_id;
+      }
+
+      // ⑤ 進行中のクイズがなければ新規作成
+      if (activeQuizId === null) {
+        const csrfToken = await getCsrfToken();
+
+        if (signal.aborted) return;
+
+        const startResponse = await fetch(
+          apiUrl(`/api/lessons/${id}/quiz/start`),
+          {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+              'Content-Type': 'application/json',
+              Accept: 'application/json',
+              'X-XSRF-TOKEN': csrfToken,
+            },
+            signal,
+          }
+        );
+
+        if (!startResponse.ok) {
+          throw new Error(
+            'Failed to start quiz.'
+          );
+        }
+
+        const startResult: {
+          quiz_result_id: number;
+        } = await startResponse.json();
+
+        activeQuizId = startResult.quiz_result_id;
+      }
+
+      // ⑥ クイズの進行状況を取得
+      const session = reviewSession ?? await getQuizSession(
+        activeQuizId,
+        signal
+      );
+
+      // ⑦ 回答済みの問題IDを取得
+      const restoredAnsweredIds = new Set(
+        session.user_answers.map(
+          (answer) => answer.question_id
+        )
+      );
+
+      // ⑧ 最初の未回答問題を特定
+      const nextQuestionIndex = questions.findIndex(
+        (question) =>
+          !restoredAnsweredIds.has(question.id)
+      );
+
+      if (signal.aborted) return;
+
+      // ⑨ クイズ情報を復元
+      setApiQuestions(questions);
+      setQuizResultId(activeQuizId);
+      setCorrectCount(session.correct_count);
+
+      //回答済みの問題IDを復元
+      setAnsweredQuestionIds(
+        Array.from(restoredAnsweredIds)
+      );
+
+      if (nextQuestionIndex === -1) {
+        // 全問回答済みで終了処理だけが残っている
+        const lastQuestionIndex = questions.length - 1;
+
+        const lastQuestion =
+          questions[lastQuestionIndex];
+
+        const lastAnswer = session.user_answers.find(
+          (answer) =>
+            answer.question_id === lastQuestion.id
+        );
+
+        setCurrentQuestionIndex(lastQuestionIndex);
+        setSelectedAnswerId(
+          lastAnswer?.answer_id ?? null
+        );
+        setIsCorrect(
+          lastAnswer?.is_correct ?? false
+        );
+        setIsSubmitted(true);
+      } else {
+        // 未回答の問題から再開
+        setCurrentQuestionIndex(nextQuestionIndex);
+        setSelectedAnswerId(null);
+        setIsSubmitted(false);
+        setIsCorrect(false);
+      }
+
+      // ⑩ 初期化完了
+      setLoadStatus('ready');
+
+    } catch (error) {
+      if (!signal.aborted) {
+        console.error(
+          'クイズの初期化に失敗しました',
+          error
+        );
+
+        setLoadStatus('error');
+      }
+    }
+  }
+
+  void initializeQuiz();
+
+  return () => controller.abort();
+
+}, [id, reviewId, retryCount]);
+
+  // 登録済みのブックマークを取得
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadQuestions() {
+    async function loadBookmarks() {
       try {
-        const response = await fetch(apiUrl(`/api/lessons/${id}/questions`), {
-          signal: controller.signal,
-        });
+        const result = await getBookmarks(
+          controller.signal
+        );
 
-        if (response.status === 404) {
-          setLoadStatus('notFound');
+        if (controller.signal.aborted) return;
+
+        // 未ログインの場合
+        if (result === null) {
+          setCanBookmark(false);
           return;
         }
 
-        if (!response.ok) {
-          throw new Error(`問題の取得に失敗しました。（HTTP ${response.status})`);
-        }
+        // 登録済みの問題IDを保存
+        setBookmarkedQuestionIds(
+          result.bookmarks.map(
+            (bookmark) => bookmark.question_id
+          )
+        );
 
-        const result: LessonQuestionsResponse = await response.json();
-        setApiQuestions(result.data);
-        setLoadStatus('ready');
+        setCanBookmark(true);
+
       } catch (error) {
+        if (controller.signal.aborted) return;
+
+        setBookmarkError(
+          error instanceof Error
+            ? error.message
+            : 'Failed to load bookmarks.'
+        );
+
+      } finally {
         if (!controller.signal.aborted) {
-          console.error('クイズの問題を取得に失敗しました', error);
-          setLoadStatus('error');
+          setIsBookmarkLoading(false);
         }
       }
     }
 
-    void loadQuestions();
+    void loadBookmarks();
+
     return () => controller.abort();
-  }, [id, retryCount]);
-
-  // ログイン済みならクイズ開始を記録する
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function startQuiz() {
-      try {
-        const userResponse = await fetch(apiUrl('/api/user'), {
-          credentials: 'include',
-          headers: { Accept: 'application/json' },
-          signal: controller.signal,
-        });
-
-        if (!userResponse.ok) {
-          return; // 未ログイン: quizResultId は null のまま
-        }
-
-        const csrfToken = await getCsrfToken();
-
-        const response = await fetch(apiUrl(`/api/lessons/${id}/quiz/start`), {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-XSRF-TOKEN': csrfToken,
-          },
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error(`HTTP ${response.status}`);
-        }
-
-        const result: { quiz_result_id: number } = await response.json();
-        setQuizResultId(result.quiz_result_id);
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          console.error('クイズの開始記録に失敗しました', error);
-        }
-      }
-    }
-
-    void startQuiz();
-    return () => controller.abort();
-  }, [id]);
+  }, []);
 
   const currentQuestionNumber = currentQuestionIndex + 1;
   const totalQuestions = apiQuestions.length;
-  const accuracy = Math.round((correctCount / totalQuestions) * 100);
-  const progress = Math.round((currentQuestionNumber / totalQuestions) * 100);
+
+  // 回答済みの問題IDをSetに変換
+  const answeredIdSet = new Set(answeredQuestionIds);
+
+  // 回答済みの問題数
+  const answeredCount = apiQuestions.filter(
+    (question) => answeredIdSet.has(question.id)
+  ).length;
+
+  // 最初の未回答問題を特定
+  const nextUnansweredIndex = apiQuestions.findIndex(
+    (question) => !answeredIdSet.has(question.id)
+  );
+
+  // 全問回答済みか確認
+  const isQuizComplete =
+    totalQuestions > 0 &&
+    nextUnansweredIndex === -1;
+
+  // 正解率
+  const accuracy =
+    totalQuestions > 0
+      ? Math.round((correctCount / totalQuestions) * 100)
+      : 0;
+
+  // クイズの進捗率
+  const progress =
+    totalQuestions > 0
+      ? Math.round((answeredCount / totalQuestions) * 100)
+      : 0;
 
   if (loadStatus === 'loading') {
     return <p className='p-6'>問題を読み込んでいます...</p>;
@@ -178,8 +466,66 @@ function LessonQuizContent({ id }: { id: string }) {
   const apiQuestion = apiQuestions[currentQuestionIndex];
 
   if (!apiQuestion) {
-    return <p className='p-6'>このレッスンにはまだ問題がありません。</p>;
+    return (
+      <p className="p-6">
+        このレッスンにはまだ問題がありません。
+      </p>
+    );
   }
+
+  const isBookmarked = bookmarkedQuestionIds.includes(
+    apiQuestion.id
+);
+
+  // ブックマークを登録・解除する
+  async function handleToggleBookmark() {
+    if (
+      !canBookmark ||
+      isBookmarkLoading ||
+      bookmarkUpdatingRef.current
+    ) {
+      return;
+    }
+
+    const questionId = apiQuestion.id;
+
+    bookmarkUpdatingRef.current = true;
+    setIsBookmarkUpdating(true);
+    setBookmarkError('');
+
+    try {
+      const result = await updateBookmark(
+        questionId,
+        !isBookmarked
+      );
+
+      setBookmarkedQuestionIds((currentIds) => {
+        if (result.is_bookmarked) {
+          // 重複登録を防止
+          return currentIds.includes(questionId)
+            ? currentIds
+            : [...currentIds, questionId];
+        }
+
+        // 登録解除
+        return currentIds.filter(
+          (id) => id !== questionId
+        );
+      });
+
+    } catch (error) {
+      setBookmarkError(
+        error instanceof Error
+          ? error.message
+          : 'Failed to update bookmark.'
+      );
+
+    } finally {
+      bookmarkUpdatingRef.current = false;
+      setIsBookmarkUpdating(false);
+    }
+  }
+
 
   async function checkAnswer() {
     if (selectedAnswerId === null || isChecking || isSubmitted) {
@@ -227,6 +573,13 @@ function LessonQuizContent({ id }: { id: string }) {
         setCorrectCount((count) => count + 1);
       }
 
+      // 回答済みの問題IDを保存
+      setAnsweredQuestionIds((currentIds) =>
+        currentIds.includes(apiQuestion.id)
+          ? currentIds
+          : [...currentIds, apiQuestion.id]
+      );
+
       setIsSubmitted(true);
     } catch (error) {
       console.error('回答の送信に失敗しました', error);
@@ -240,14 +593,14 @@ function LessonQuizContent({ id }: { id: string }) {
   async function handleFinishQuiz() {
     //終了処理を実行できる状態を確認
     if (
-      quizResultId === null ||
-      isFinishing ||
-      finishedResult !== null ||
-      !isSubmitted ||
-      currentQuestionIndex !== totalQuestions - 1
-    ) {
-      return;
-    }
+    quizResultId === null ||
+    isFinishing ||
+    finishedResult !== null ||
+    !isSubmitted ||
+    !isQuizComplete
+  ) {
+    return;
+  }
 
     setIsFinishing(true);
     setFinishError('');
@@ -299,10 +652,10 @@ function LessonQuizContent({ id }: { id: string }) {
   return (
     <div className='mx-auto max-w-3xl'>
       <Link
-        href='/courses'
+        href={reviewId !== null ? '/review' : '/courses'}
         className='inline-flex items-center text-sm font-medium text-slate-500 transition-colors hover:text-violet-600'
       >
-        ← Back to Courses
+        {reviewId !== null ? '← Back to Review' : '← Back to Courses'}
       </Link>
 
       <section className='mt-6 rounded-3xl border border-slate-200 bg-white px-6 py-8 shadow-sm sm:px-10 sm:py-10'>
@@ -310,7 +663,7 @@ function LessonQuizContent({ id }: { id: string }) {
         <div className='flex items-center justify-between gap-4'>
           <div>
             <p className='text-xs font-semibold uppercase tracking-widest text-violet-600'>
-              Elephant · English Quiz
+              Elephant · {reviewId !== null ? 'Review Quiz' : 'English Quiz'}
             </p>
 
             <h1 className='mt-2 text-2xl font-bold tracking-tight'>
@@ -323,6 +676,29 @@ function LessonQuizContent({ id }: { id: string }) {
             {progress}%
           </span>
         </div>
+
+      {/* ブックマークボタン */}
+      {canBookmark && (
+        <div className="mt-4 flex justify-end">
+          <BookmarkButton
+            isBookmarked={isBookmarked}
+            isUpdating={isBookmarkUpdating}
+            disabled={isBookmarkLoading}
+            onToggle={handleToggleBookmark}
+          />
+        </div>
+      )}
+
+      {/* ブックマークエラー */}
+      {bookmarkError && (
+        <p
+          role="alert"
+          className="mt-3 text-sm text-red-600"
+        >
+          {bookmarkError}
+        </p>
+      )}
+
 
         {/* 進捗バー */}
         <div
@@ -415,13 +791,16 @@ function LessonQuizContent({ id }: { id: string }) {
           >
             {isChecking ? 'Checking...' : 'Check Answer →'}
           </button>
-          {isSubmitted && currentQuestionIndex < totalQuestions - 1 && (
+          {isSubmitted && !isQuizComplete && (
             <button
               type='button'
               onClick={() => {
-                setCurrentQuestionIndex(currentQuestionIndex + 1);
+                if (nextUnansweredIndex === -1) return;
+
+                setCurrentQuestionIndex(nextUnansweredIndex);
                 setSelectedAnswerId(null);
                 setIsSubmitted(false);
+                setIsCorrect(false);
                 setAnswerError('');
               }}
               className='mt-4 w-full rounded-xl border border-violet-200 bg-white px-6 py-3 font-semibold text-violet-700 hover:bg-violet-50'
@@ -430,7 +809,7 @@ function LessonQuizContent({ id }: { id: string }) {
             </button>
           )}
 
-          {isSubmitted && currentQuestionIndex === totalQuestions - 1 && (
+          {isSubmitted && isQuizComplete && (
             <div className='mt-4 text-center'>
               <p className='mt-4 text-center font-semibold text-violet-700'>
                 All questions answered! Score: {correctCount} / {totalQuestions} ({accuracy}%)
@@ -443,7 +822,9 @@ function LessonQuizContent({ id }: { id: string }) {
                   setCurrentQuestionIndex(0);
                   setSelectedAnswerId(null);
                   setIsSubmitted(false);
+                  setIsCorrect(false);
                   setCorrectCount(0);
+                  setAnsweredQuestionIds([]);
                   setAnswerError('');
                 }}
                 className='mt-4 rounded-xl bg-violet-600 px-6 py-3 font-semibold text-white hover:bg-violet-700'
@@ -467,7 +848,7 @@ function LessonQuizContent({ id }: { id: string }) {
 
           {/* クイズ終了ボタン */}
           {isSubmitted &&
-            currentQuestionIndex === totalQuestions -1 &&
+            isQuizComplete &&
             quizResultId !== null &&
             finishedResult === null && (
             <button
@@ -488,7 +869,17 @@ function LessonQuizContent({ id }: { id: string }) {
 // Suspenseでクイズ画面を囲む
 function LessonQuizRoute() {
   const { id } = useParams<{ id: string }>();
-  return <LessonQuizContent key={id} id={id} />;
+  const searchParams = useSearchParams();
+
+  const reviewId = searchParams.get('reviewId');
+
+  return (
+     <LessonQuizContent
+        key={`${id}-${reviewId ?? 'normal'}`}
+        id={id}
+        reviewId={reviewId}
+    />
+  );
 }
 
 export default function LessonQuizPage() {
