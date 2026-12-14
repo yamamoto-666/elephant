@@ -285,33 +285,43 @@ export async function getQuizSession(
   return response.json();
 }
 
-//学習進捗を取得
+
+// 学習進捗を取得
 export async function getProgress(
-    signal?: AbortSignal
+  signal?: AbortSignal
 ): Promise<ProgressResponse | null> {
-    const response = await fetch(
-      apiUrl('/api/progress'),
-      {
-        method: 'GET',
-        credentials: 'include',
-        headers: {
-          Accept: 'application/json',
-        },
-        cache: 'no-store',
-        signal,
-      }
+  // ブラウザのタイムゾーンを取得
+  const timezone =
+    Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+  // クエリパラメータを生成
+  const params = new URLSearchParams({
+    timezone,
+  });
+
+  const response = await fetch(
+    apiUrl(`/api/progress?${params.toString()}`),
+    {
+      method: 'GET',
+      credentials: 'include',
+      headers: {
+        Accept: 'application/json',
+      },
+      cache: 'no-store',
+      signal,
+    }
+  );
+
+  // 未ログインの場合
+  if (response.status === 401) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(
+      `Failed to load progress. (HTTP ${response.status})`
     );
+  }
 
-    //未ログインの場合
-    if (response.status === 401) {
-      return null;
-    }
-
-    if (!response.ok) {
-      throw new Error(
-        `Failed to load progress. (HTTP ${response.status})`
-      );
-    }
-
-    return response.json();
+  return response.json();
 }

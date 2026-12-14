@@ -886,4 +886,144 @@ class ProgressTest extends TestCase
             'timezone'
         ]);
     }
+
+
+    public function test_progress_uses_requested_timezone_for_activity_and_streak(): void
+    {
+        // Arrange：現在日時を固定
+        $this->travelTo(
+            now('UTC')->setDate(2026, 11, 30)->setTime(18, 0)
+        );
+
+        $user = User::factory()->create();
+
+        $course = Course::create([
+            'title' => 'Daily English',
+            'difficulty' => 'beginner',
+        ]);
+
+        $unit = Unit::create([
+            'course_id' => $course->id,
+            'title' => 'Greetings',
+            'order_number' => 1,
+        ]);
+
+        $lesson = Lesson::create([
+            'unit_id' => $unit->id,
+            'title' => 'Hello',
+            'order_number' => 1,
+        ]);
+
+        // 日本時間の午前0時直前と直後
+        $quizRecords = [
+            ['2026-11-30 14:59:59', 10],
+            ['2026-11-30 15:00:00', 20],
+        ];
+
+        foreach ($quizRecords as $record) {
+            QuizResult::factory()->create([
+                'user_id' => $user->id,
+                'lesson_id' => $lesson->id,
+                'status' => 'completed',
+                'completed_at' => $record[0],
+                'xp_earned' => $record[1],
+            ]);
+        }
+
+        // Act：日本時間で学習進捗を取得
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/progress?timezone=Asia%2FTokyo');
+
+        // Assert
+        $response->assertOk();
+
+        $response->assertJsonCount(7, 'learning_activity');
+
+        $response->assertJsonPath(
+            'learning_activity.0.date',
+            '2026-11-25'
+        );
+
+        $response->assertJsonPath(
+            'learning_activity.5',
+            [
+                'date' => '2026-11-30',
+                'completed_quizzes' => 1,
+                'xp_earned' => 10,
+            ]
+        );
+
+        $response->assertJsonPath(
+            'learning_activity.6',
+            [
+                'date' => '2026-12-01',
+                'completed_quizzes' => 1,
+                'xp_earned' => 20,
+            ]
+        );
+
+        $response->assertJsonPath('study_streak', 2);
+
+        // UTCで集計した場合との比較
+        $utcResponse = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/progress?timezone=UTC');
+
+        $utcResponse->assertOk();
+
+        $utcResponse->assertJsonPath(
+            'learning_activity.6',
+            [
+                'date' => '2026-11-30',
+                'completed_quizzes' => 2,
+                'xp_earned' => 30,
+            ]
+        );
+
+        $utcResponse->assertJsonPath('study_streak', 1);
+
+        $this->travelBack();
+    }
+
+
+    public function test_progress_defaults_to_utc_timezone(): void
+    {
+        // Arrange：現在日時を固定
+        $this->travelTo(
+            now('UTC')->setDate(2026, 11, 30)->setTime(18, 0)
+        );
+
+        $user = User::factory()->create();
+
+        // Act：タイムゾーンを指定せず取得
+        $response = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/progress');
+
+        // UTCを明示的に指定して取得
+        $utcResponse = $this->actingAs($user, 'sanctum')
+            ->getJson('/api/progress?timezone=UTC');
+
+        // Assert
+        $response->assertOk();
+        $utcResponse->assertOk();
+
+        $response->assertJsonCount(7, 'learning_activity');
+
+        $response->assertJsonPath(
+            'learning_activity.0.date',
+            '2026-11-24'
+        );
+
+        $response->assertJsonPath(
+            'learning_activity.6.date',
+            '2026-11-30'
+        );
+
+        // タイムゾーン未指定とUTC指定の結果が一致
+        $this->assertSame(
+            $utcResponse->json(),
+            $response->json()
+        );
+
+        $this->travelBack();
+    }
 }
