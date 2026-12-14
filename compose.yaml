@@ -32,9 +32,11 @@ services:
       - "3000:3000"
     volumes:
       - ./frontend:/app
-      -  /app/node_modules
+      - /app/node_modules
+      - frontend-next-data:/app/.next
     depends_on:
       - backend
 
 volumes:
   db-data:
+  frontend-next-data:

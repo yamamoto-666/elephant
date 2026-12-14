@@ -359,6 +359,38 @@ APIは **http://localhost:8000/api/courses** で確認できます。
 
 DBのヘルスチェックも`POSTGRES_USER`と`POSTGRES_DB`を参照します。Composeファイル内の`$$`は、Composeによる変数展開を避け、コンテナ内のシェルで環境変数を展開するための記法です。バックエンドはDBが接続を受け付ける状態になるまで待ってから起動します。
 
+### Dockerのボリューム管理
+
+| マウント先 | 管理方法 | 用途 |
+| --- | --- | --- |
+| /app | バインドマウント | フロントエンドのソースコード共有 |
+| /app/node_modules | 匿名ボリューム | Node.jsの依存ライブラリ |
+| /app/.next | 名前付きボリューム | Next.jsの生成ファイル |
+| /var/lib/postgresql/data | 名前付きボリューム | PostgreSQLのデータ永続化 |
+
+Next.jsの生成ファイルはfrontend-next-dataボリュームで管理し、ホスト側のファイルシステムから分離しています。
+
+これにより、ホスト側のファイル同期などによる生成ファイルの重複リスクを低減します。
+
+本番ビルドを検証する場合は、開発サーバーとの同時実行を避けるため、フロントエンドを停止して一時コンテナで実行します。
+
+| コマンド | 内容 |
+| --- | --- |
+| `docker compose stop frontend` | 開発サーバーを停止 |
+| `docker compose run --rm --no-deps frontend sh -c 'npm ci && npm run build'` | 一時コンテナで本番ビルド |
+| `docker compose up -d --no-deps frontend` | 開発サーバーを再開 |
+
+docker compose down -vを実行すると、PostgreSQLのデータボリュームも削除されるため注意してください。
+
+### よく使うコマンド
+
+| コマンド | 内容 |
+| --- | --- |
+| `docker compose up -d` | 起動 |
+| `docker compose down` | 停止(DBのデータは残る) |
+| `docker compose logs -f frontend` | ログを見る |
+| `docker compose down -v` | 停止+DBのデータも削除 |
+
 ## データベース設計
 
 PostgreSQLを採用し、主キー・外部キー・複合ユニーク制約・インデックスによってデータの整合性と検索効率を確保しています。
@@ -370,15 +402,6 @@ PostgreSQLを採用し、主キー・外部キー・複合ユニーク制約・�
 - [データベース設計書](docs/database/README.md)
 - [完全版ER図](docs/database/er-diagram-full.png)
 - [DBML定義](docs/database/schema.dbml)
-
-### よく使うコマンド
-
-| コマンド | 内容 |
-| --- | --- |
-| `docker compose up -d` | 起動 |
-| `docker compose down` | 停止(DBのデータは残る) |
-| `docker compose logs -f frontend` | ログを見る |
-| `docker compose down -v` | 停止+DBのデータも削除 |
 
 ## ローカルでの起動
 
