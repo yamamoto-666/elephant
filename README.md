@@ -6,7 +6,8 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
-![Tests](https://img.shields.io/badge/Tests-167%20passed-brightgreen)
+![Backend Tests](https://img.shields.io/badge/Backend%20Tests-167%20passed-brightgreen)
+![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-74%20passed-brightgreen)
 
 ## アプリケーション概要
 
@@ -39,8 +40,10 @@ Elephantを個人開発しています。
 | 項目 | 実績 |
 | --- | --- |
 | REST API | 21エンドポイント |
-| 自動テスト | 167件成功 |
-| Assertions | 1,230件 |
+| バックエンド自動テスト | 167件成功 |
+| フロントエンド自動テスト | 74件成功 |
+| 自動テスト合計 | 241件成功 |
+| バックエンドAssertions | 1,230件 |
 | 並行処理テスト | 5件成功 |
 | API認証 | Laravel Sanctum |
 | Rate Limiting | 全21 APIに適用 |
@@ -216,6 +219,50 @@ PostgreSQLテストには、`backend/phpunit.pgsql.xml`に指定された専用D
 - 復習対象の統合・重複除外・レッスン別集計、クイズ種別の判定
 - 初期データの件数・選択肢数・正解数・再実行時の重複防止
 
+## フロントエンドのテスト
+
+Vitest、jsdom、React Testing Libraryを使用した自動テスト環境を構築しています。
+
+現在はAPI共通関数全9個を対象に単体テストを実装しています。
+
+### テスト結果
+
+| テスト対象 | テスト件数 |
+| --- | ---: |
+| API URL生成 | 6 |
+| CSRFトークン | 8 |
+| 学習進捗 | 11 |
+| 復習機能 | 16 |
+| ブックマーク | 16 |
+| クイズ関連 | 17 |
+| 合計 | 74 |
+
+2026年12月14日時点で全74件のテストが成功しています。
+
+### テスト設計
+
+- fetchをモックし、バックエンドやDBに依存せず実行
+- 正常系・異常系・HTTPステータスコード別の処理を検証
+- Cookie認証とCSRFトークンの処理を検証
+- タイムゾーンとUTCへのフォールバックを検証
+- AbortSignalの引き渡しと通信エラーの伝播を検証
+- satisfies演算子によるモックデータの型安全性を確保
+- テスト終了後にモックや環境変数などの状態を復元
+
+### 実行コマンド
+
+| コマンド | 内容 |
+| --- | --- |
+| `docker compose exec frontend npm run test` | 全テストを実行 |
+| `docker compose exec frontend npm run test:watch` | 変更を監視してテスト |
+| `docker compose exec frontend npx tsc --noEmit` | 型チェック |
+| `docker compose exec frontend npm run lint` | ESLint |
+| `docker compose exec frontend npm run build` | 本番ビルド |
+
+API単体テストでは実際のHTTP通信を行わないため、バックエンドとの結合やブラウザ上の操作全体を保証するものではありません。
+
+ReactコンポーネントテストとE2Eテストは今後整備する予定です。
+
 ## 技術構成
 
 バージョンはリポジトリの依存関係定義に基づきます。
@@ -227,7 +274,7 @@ PostgreSQLテストには、`backend/phpunit.pgsql.xml`に指定された専用D
 | バックエンド | Laravel 13（`^13.17`）。現在の`composer.lock`でのインストールにはPHP 8.4.1以上が必要。DockerはPHP 8.5 |
 | 認証 | Laravel Sanctum 4、セッション・Cookie認証 |
 | データベース | Docker環境はPostgreSQL 17。Dockerを使わないローカル環境はSQLite（`.env.example`の既定値） |
-| テスト・静的チェック | PHPUnit 12、ESLint 9 |
+| テスト・静的チェック | PHPUnit 12、Vitest 5、React Testing Library、ESLint 9 |
 
 ## ディレクトリ構成
 
@@ -489,12 +536,12 @@ cd ..
 git diff --check
 ```
 
-現在、フロントエンド専用の自動テストスクリプトはありません。
+現在、VitestによるフロントエンドのAPI単体テストを実装しています。
 
 ## 今後の開発項目
 
 - 中級・上級コースの学習コンテンツを追加する
-- フロントエンドの自動テストとE2Eテストを整備する
+- ReactコンポーネントテストとPlaywrightによるE2Eテストを整備する
 - GitHub ActionsによるCI/CDを整備する
 - 本番環境へのデプロイ
 
