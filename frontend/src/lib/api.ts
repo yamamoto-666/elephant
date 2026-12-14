@@ -4,6 +4,9 @@ import type { BookmarksResponse, BookmarkMutationResponse } from '@/types/bookma
 
 import type { QuizActiveResponse, QuizSessionResponse,} from '@/types/quiz';
 
+import type { ProgressResponse } from '@/types/progress';
+
+
 //APIの接続先URLを組み立てる
 export function apiUrl(path: string): string {
   const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL;
@@ -280,4 +283,35 @@ export async function getQuizSession(
   }
 
   return response.json();
+}
+
+//学習進捗を取得
+export async function getProgress(
+    signal?: AbortSignal
+): Promise<ProgressResponse | null> {
+    const response = await fetch(
+      apiUrl('/api/progress'),
+      {
+        method: 'GET',
+        credentials: 'include',
+        headers: {
+          Accept: 'application/json',
+        },
+        cache: 'no-store',
+        signal,
+      }
+    );
+
+    //未ログインの場合
+    if (response.status === 401) {
+      return null;
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        `Failed to load progress. (HTTP ${response.status})`
+      );
+    }
+
+    return response.json();
 }
