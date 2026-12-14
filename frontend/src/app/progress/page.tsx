@@ -5,6 +5,7 @@ import SidebarLayout from '@/components/SidebarLayout';
 import type { ProgressResponse } from '@/types/progress';
 import ProgressStats from '@/components/ProgressStats';
 import ProgressTabs from '@/components/ProgressTabs';
+import { getProgress } from '@/lib/api';
 
 export default function ProgressPage() {
     const [progress, setProgress] = useState<ProgressResponse | null>(null);
@@ -16,27 +17,15 @@ export default function ProgressPage() {
 
         async function fetchProgress() {
             try {
-                const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'}/api/progress`,
-                    {
-                        method: 'GET',
-                        credentials: 'include',
-                        headers: {
-                            Accept: 'application/json',
-                        },
-                        signal: controller.signal,
-                    }
-                );
+                const data = await getProgress(controller.signal);
 
-                if (response.status === 401) {
-                    throw new Error('Please log in to view your progress.');
+                if (controller.signal.aborted) return;
+
+                if (data === null) {
+                    throw new Error(
+                        'Please log in to view your progress.'
+                    );
                 }
-
-                if (!response.ok) {
-                    throw new Error('Failed to load your progress.');
-                }
-
-                const data: ProgressResponse = await response.json();
 
                 setProgress(data);
             } catch (error) {
@@ -54,7 +43,7 @@ export default function ProgressPage() {
             }
         }
 
-        fetchProgress();
+        void fetchProgress();
 
         return () => controller.abort();
     }, []);
