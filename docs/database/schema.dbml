@@ -1,0 +1,503 @@
+// Elephant physical schema — PostgreSQL 17.12 — 2026-12-14
+// Source: elephant-schema.sql (schema-only pg_dump).
+// All public tables included. Migration files remain the source of truth for changes.
+// Index sort direction and CHECK are documented in notes/comments.
+// Sequence-backed IDs use DBML increment; exact sequence names are not modeled.
+
+Project Elephant {
+  database_type: 'PostgreSQL'
+}
+
+Table ai_conversations {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  title varchar(255) [null]
+  started_at timestamp(0) [null]
+  ended_at timestamp(0) [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'ai_conversations_pkey']
+  }
+}
+
+Table ai_messages {
+  id bigint [not null, increment]
+  conversation_id bigint [not null]
+  sender varchar(30) [not null]
+  message text [not null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'ai_messages_pkey']
+  }
+}
+
+Table answers {
+  id bigint [not null, increment]
+  question_id bigint [not null]
+  answer_text text [not null]
+  is_correct boolean [not null, default: false]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    (id, question_id) [unique, name: 'answers_id_question_id_unique']
+    id [pk, name: 'answers_pkey']
+  }
+}
+
+Table cache {
+  key varchar(255) [not null]
+  value text [not null]
+  expiration bigint [not null]
+
+  indexes {
+    key [pk, name: 'cache_pkey']
+    expiration [name: 'cache_expiration_index', type: btree]
+  }
+}
+
+Table cache_locks {
+  key varchar(255) [not null]
+  owner varchar(255) [not null]
+  expiration bigint [not null]
+
+  indexes {
+    key [pk, name: 'cache_locks_pkey']
+    expiration [name: 'cache_locks_expiration_index', type: btree]
+  }
+}
+
+Table courses {
+  id bigint [not null, increment]
+  title varchar(255) [not null]
+  description text [null]
+  difficulty varchar(50) [not null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'courses_pkey']
+  }
+}
+
+Table failed_jobs {
+  id bigint [not null, increment]
+  uuid varchar(255) [not null]
+  connection varchar(255) [not null]
+  queue varchar(255) [not null]
+  payload text [not null]
+  exception text [not null]
+  failed_at timestamp(0) [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    id [pk, name: 'failed_jobs_pkey']
+    uuid [unique, name: 'failed_jobs_uuid_unique']
+    (connection, queue, failed_at) [name: 'failed_jobs_connection_queue_failed_at_index', type: btree]
+  }
+}
+
+Table favorites {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  word_id bigint [not null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'favorites_pkey']
+    (user_id, word_id) [unique, name: 'favorites_user_id_word_id_unique']
+  }
+}
+
+Table job_batches {
+  id varchar(255) [not null]
+  name varchar(255) [not null]
+  total_jobs integer [not null]
+  pending_jobs integer [not null]
+  failed_jobs integer [not null]
+  failed_job_ids text [not null]
+  options text [null]
+  cancelled_at integer [null]
+  created_at integer [not null]
+  finished_at integer [null]
+
+  indexes {
+    id [pk, name: 'job_batches_pkey']
+  }
+}
+
+Table jobs {
+  id bigint [not null, increment]
+  queue varchar(255) [not null]
+  payload text [not null]
+  attempts smallint [not null]
+  reserved_at integer [null]
+  available_at integer [not null]
+  created_at integer [not null]
+
+  indexes {
+    id [pk, name: 'jobs_pkey']
+    queue [name: 'jobs_queue_index', type: btree]
+  }
+}
+
+Table learning_goals {
+  id bigint [not null, increment]
+  name varchar(255) [not null]
+  description text [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    name [unique, name: 'learning_goals_name_unique']
+    id [pk, name: 'learning_goals_pkey']
+  }
+}
+
+Table lessons {
+  id bigint [not null, increment]
+  unit_id bigint [not null]
+  title varchar(255) [not null]
+  content text [null]
+  order_number integer [not null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'lessons_pkey']
+    (unit_id, order_number) [unique, name: 'lessons_unit_id_order_number_unique']
+  }
+}
+
+Table migrations {
+  id integer [not null, increment]
+  migration varchar(255) [not null]
+  batch integer [not null]
+
+  indexes {
+    id [pk, name: 'migrations_pkey']
+  }
+}
+
+Table notifications {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  title varchar(255) [not null]
+  message text [not null]
+  is_read boolean [not null, default: false]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'notifications_pkey']
+  }
+}
+
+Table password_reset_tokens {
+  email varchar(255) [not null]
+  token varchar(255) [not null]
+  created_at timestamp(0) [null]
+
+  indexes {
+    email [pk, name: 'password_reset_tokens_pkey']
+  }
+}
+
+Table personal_access_tokens {
+  id bigint [not null, increment]
+  tokenable_type varchar(255) [not null]
+  tokenable_id bigint [not null]
+  name text [not null]
+  token varchar(64) [not null]
+  abilities text [null]
+  last_used_at timestamp(0) [null]
+  expires_at timestamp(0) [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'personal_access_tokens_pkey']
+    token [unique, name: 'personal_access_tokens_token_unique']
+    expires_at [name: 'personal_access_tokens_expires_at_index', type: btree]
+    (tokenable_type, tokenable_id) [name: 'personal_access_tokens_tokenable_type_tokenable_id_index', type: btree]
+  }
+}
+
+Table question_bookmarks {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  question_id bigint [not null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'question_bookmarks_pkey']
+    (user_id, question_id) [unique, name: 'question_bookmarks_user_id_question_id_unique']
+    question_id [name: 'question_bookmarks_question_id_index', type: btree]
+  }
+}
+
+Table questions {
+  id bigint [not null, increment]
+  lesson_id bigint [not null]
+  question_text text [not null]
+  question_type varchar(50) [not null]
+  explanation text [null]
+  order_number integer [not null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    (lesson_id, order_number) [unique, name: 'questions_lesson_id_order_number_unique']
+    id [pk, name: 'questions_pkey']
+  }
+}
+
+Table quiz_result_questions {
+  quiz_result_id bigint [not null]
+  question_id bigint [not null]
+
+  indexes {
+    (quiz_result_id, question_id) [pk, name: 'quiz_result_questions_pkey']
+    question_id [name: 'quiz_result_questions_question_id_index', type: btree]
+  }
+}
+
+Table quiz_results {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  lesson_id bigint [not null]
+  status varchar(20) [not null, default: 'in_progress']
+  total_questions integer [not null]
+  correct_count integer [not null, default: 0]
+  wrong_count integer [not null, default: 0]
+  score integer [not null, default: 0]
+  xp_earned integer [not null, default: 0]
+  started_at timestamp(0) [not null, default: `CURRENT_TIMESTAMP`]
+  completed_at timestamp(0) [null]
+  xp_awarded_at timestamp(0) [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+  quiz_type varchar(20) [not null, default: 'normal', note: 'CHECK quiz_results_quiz_type_check: normal or review only (see original SQL).']
+
+  indexes {
+    (id, user_id) [unique, name: 'quiz_results_id_user_id_unique']
+    id [pk, name: 'quiz_results_pkey']
+    (user_id, lesson_id) [name: 'quiz_results_user_id_lesson_id_index', type: btree]
+  }
+}
+
+Table sessions {
+  id varchar(255) [not null]
+  user_id bigint [null]
+  ip_address varchar(45) [null]
+  user_agent text [null]
+  payload text [not null]
+  last_activity integer [not null]
+
+  indexes {
+    id [pk, name: 'sessions_pkey']
+    last_activity [name: 'sessions_last_activity_index', type: btree]
+    user_id [name: 'sessions_user_id_index', type: btree]
+  }
+}
+
+Table streaks {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  current_streak integer [not null, default: 0]
+  longest_streak integer [not null, default: 0]
+  last_study_date date [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'streaks_pkey']
+    user_id [unique, name: 'streaks_user_id_unique']
+  }
+}
+
+Table study_logs {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  lesson_id bigint [not null]
+  study_date date [not null]
+  study_minutes integer [not null, default: 0]
+  xp_earned integer [not null, default: 0]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'study_logs_pkey']
+    (user_id, study_date) [name: 'study_logs_user_id_study_date_index', type: btree]
+  }
+}
+
+Table subscriptions {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  plan varchar(50) [not null]
+  status varchar(30) [not null]
+  started_at timestamp(0) [null]
+  expires_at timestamp(0) [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'subscriptions_pkey']
+    (user_id, status) [name: 'subscriptions_user_id_status_index', type: btree]
+  }
+}
+
+Table units {
+  id bigint [not null, increment]
+  course_id bigint [not null]
+  title varchar(255) [not null]
+  order_number integer [not null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    (course_id, order_number) [unique, name: 'units_course_id_order_number_unique']
+    id [pk, name: 'units_pkey']
+  }
+}
+
+Table user_answers {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  quiz_result_id bigint [not null]
+  question_id bigint [not null]
+  answer_id bigint [not null]
+  is_correct boolean [not null]
+  answered_at timestamp(0) [not null, default: `CURRENT_TIMESTAMP`]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'user_answers_pkey']
+    (quiz_result_id, question_id) [unique, name: 'user_answers_quiz_result_id_question_id_unique']
+    (quiz_result_id, user_id) [name: 'user_answers_quiz_result_id_user_id_index', type: btree]
+    (user_id, question_id, answered_at, id) [name: 'user_answers_review_lookup_index', type: btree, note: 'PostgreSQL: answered_at DESC, id DESC']
+  }
+}
+
+Table user_learning_goals {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  learning_goal_id bigint [not null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'user_learning_goals_pkey']
+    (user_id, learning_goal_id) [unique, name: 'user_learning_goals_user_id_learning_goal_id_unique']
+  }
+}
+
+Table user_progress {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  lesson_id bigint [not null]
+  status varchar(30) [not null, default: 'not_started']
+  score integer [not null, default: 0]
+  completed_at timestamp(0) [null]
+  first_cleared_at timestamp(0) [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'user_progress_pkey']
+    (user_id, lesson_id) [unique, name: 'user_progress_user_id_lesson_id_unique']
+  }
+}
+
+Table user_settings {
+  id bigint [not null, increment]
+  user_id bigint [not null]
+  language varchar(20) [not null, default: 'ja']
+  daily_goal integer [not null, default: 10]
+  notification_enabled boolean [not null, default: true]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'user_settings_pkey']
+    user_id [unique, name: 'user_settings_user_id_unique']
+  }
+}
+
+Table users {
+  id bigint [not null, increment]
+  name varchar(255) [not null]
+  email varchar(255) [not null]
+  email_verified_at timestamp(0) [null]
+  avatar varchar(255) [null]
+  introduction text [null]
+  english_level varchar(255) [null]
+  role varchar(255) [not null, default: 'user']
+  xp integer [not null, default: 0]
+  level integer [not null, default: 1]
+  password varchar(255) [not null]
+  remember_token varchar(100) [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    email [unique, name: 'users_email_unique']
+    id [pk, name: 'users_pkey']
+  }
+}
+
+Table words {
+  id bigint [not null, increment]
+  lesson_id bigint [not null]
+  english varchar(255) [not null]
+  japanese varchar(255) [not null]
+  example_sentence text [null]
+  created_at timestamp(0) [null]
+  updated_at timestamp(0) [null]
+
+  indexes {
+    id [pk, name: 'words_pkey']
+  }
+}
+
+Ref ai_conversations_user_id_foreign: ai_conversations.user_id > users.id [delete: cascade]
+Ref ai_messages_conversation_id_foreign: ai_messages.conversation_id > ai_conversations.id [delete: cascade]
+Ref answers_question_id_foreign: answers.question_id > questions.id [delete: restrict]
+Ref favorites_user_id_foreign: favorites.user_id > users.id [delete: cascade]
+Ref favorites_word_id_foreign: favorites.word_id > words.id [delete: restrict]
+Ref lessons_unit_id_foreign: lessons.unit_id > units.id [delete: restrict]
+Ref notifications_user_id_foreign: notifications.user_id > users.id [delete: cascade]
+Ref question_bookmarks_question_id_foreign: question_bookmarks.question_id > questions.id [delete: cascade]
+Ref question_bookmarks_user_id_foreign: question_bookmarks.user_id > users.id [delete: cascade]
+Ref questions_lesson_id_foreign: questions.lesson_id > lessons.id [delete: restrict]
+Ref quiz_result_questions_question_id_foreign: quiz_result_questions.question_id > questions.id [delete: restrict]
+Ref quiz_result_questions_quiz_result_id_foreign: quiz_result_questions.quiz_result_id > quiz_results.id [delete: cascade]
+Ref quiz_results_lesson_id_foreign: quiz_results.lesson_id > lessons.id [delete: restrict]
+Ref quiz_results_user_id_foreign: quiz_results.user_id > users.id [delete: cascade]
+Ref streaks_user_id_foreign: streaks.user_id - users.id [delete: cascade]
+Ref study_logs_lesson_id_foreign: study_logs.lesson_id > lessons.id [delete: restrict]
+Ref study_logs_user_id_foreign: study_logs.user_id > users.id [delete: cascade]
+Ref subscriptions_user_id_foreign: subscriptions.user_id > users.id [delete: cascade]
+Ref units_course_id_foreign: units.course_id > courses.id [delete: restrict]
+Ref user_answers_answer_id_question_id_foreign: user_answers.(answer_id, question_id) > answers.(id, question_id) [delete: restrict]
+Ref user_answers_question_id_foreign: user_answers.question_id > questions.id [delete: restrict]
+Ref user_answers_quiz_result_id_user_id_foreign: user_answers.(quiz_result_id, user_id) > quiz_results.(id, user_id) [delete: cascade]
+Ref user_answers_user_id_foreign: user_answers.user_id > users.id [delete: cascade]
+Ref user_learning_goals_learning_goal_id_foreign: user_learning_goals.learning_goal_id > learning_goals.id [delete: restrict]
+Ref user_learning_goals_user_id_foreign: user_learning_goals.user_id > users.id [delete: cascade]
+Ref user_progress_lesson_id_foreign: user_progress.lesson_id > lessons.id [delete: restrict]
+Ref user_progress_user_id_foreign: user_progress.user_id > users.id [delete: cascade]
+Ref user_settings_user_id_foreign: user_settings.user_id - users.id [delete: cascade]
+Ref words_lesson_id_foreign: words.lesson_id > lessons.id [delete: restrict]
+
+// Laravel infrastructure (not a physical foreign-key relationship):
+// sessions.user_id is indexed, not FK constrained.
+// personal_access_tokens uses polymorphic tokenable_type / tokenable_id.
+// All timestamp(0) columns are without time zone in the source.
