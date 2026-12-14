@@ -312,6 +312,18 @@ APIは **http://localhost:8000/api/courses** で確認できます。
 
 DBのヘルスチェックも`POSTGRES_USER`と`POSTGRES_DB`を参照します。Composeファイル内の`$$`は、Composeによる変数展開を避け、コンテナ内のシェルで環境変数を展開するための記法です。バックエンドはDBが接続を受け付ける状態になるまで待ってから起動します。
 
+## データベース設計
+
+PostgreSQLを採用し、主キー・外部キー・複合ユニーク制約・インデックスによってデータの整合性と検索効率を確保しています。
+
+![ER Diagram](docs/database/er-diagram.png)
+
+詳細は以下の設計資料を参照してください。
+
+- [データベース設計書](docs/database/README.md)
+- [完全版ER図](docs/database/er-diagram-full.png)
+- [DBML定義](docs/database/schema.dbml)
+
 ### よく使うコマンド
 
 | コマンド | 内容 |
