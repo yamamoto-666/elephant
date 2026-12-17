@@ -7,7 +7,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 ![Backend Tests](https://img.shields.io/badge/Backend%20Tests-167%20passed-brightgreen)
-![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-74%20passed-brightgreen)
+![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-266%20passed-brightgreen)
 
 ## アプリケーション概要
 
@@ -35,14 +35,15 @@ Elephantを個人開発しています。
 
 ## 開発実績
 
-2026年12月14日時点
+2026年12月17日時点
 
 | 項目 | 実績 |
 | --- | --- |
 | REST API | 21エンドポイント |
 | バックエンド自動テスト | 167件成功 |
-| フロントエンド自動テスト | 74件成功 |
-| 自動テスト合計 | 241件成功 |
+| フロントエンド自動テスト | 266件成功 |
+| Reactコンポーネントテスト | 192件成功（19コンポーネント） |
+| 自動テスト合計 | 433件成功 |
 | バックエンドAssertions | 1,230件 |
 | 並行処理テスト | 5件成功 |
 | API認証 | Laravel Sanctum |
@@ -223,9 +224,9 @@ PostgreSQLテストには、`backend/phpunit.pgsql.xml`に指定された専用D
 
 Vitest、jsdom、React Testing Libraryを使用した自動テスト環境を構築しています。
 
-現在はAPI共通関数全9個を対象に単体テストを実装しています。
+API共通関数全9個の単体テストと、既存19個のReactコンポーネントを対象としたコンポーネントテストを実装しています。
 
-### テスト結果
+### API共通関数の単体テスト
 
 | テスト対象 | テスト件数 |
 | --- | ---: |
@@ -237,7 +238,60 @@ Vitest、jsdom、React Testing Libraryを使用した自動テスト環境を構
 | クイズ関連 | 17 |
 | 合計 | 74 |
 
-2026年12月14日時点で全74件のテストが成功しています。
+### コンポーネントテスト
+
+React Testing LibraryとVitestを使用し、既存の19コンポーネントを対象にテストを実装しています。
+
+| コンポーネント | テスト件数 |
+| --- | ---: |
+| AuthStatus | 17 |
+| BookmarkButton | 10 |
+| CourseCard | 8 |
+| CourseProgress | 10 |
+| CourseTabs | 16 |
+| FeatureCard | 4 |
+| Header | 6 |
+| Hero | 3 |
+| LearningActivity | 9 |
+| LessonItem | 9 |
+| ProgressStats | 7 |
+| ProgressTabs | 8 |
+| QuizResult | 24 |
+| ReviewLessonCard | 12 |
+| ReviewStats | 6 |
+| ReviewTabs | 9 |
+| Sidebar | 10 |
+| SidebarLayout | 5 |
+| StudyStreak | 19 |
+| **合計** | **192** |
+
+### フロントエンドテストの集計
+
+| テスト分類 | テストファイル数 | テスト件数 |
+| --- | ---: | ---: |
+| API共通関数の単体テスト | 6 | 74 |
+| Reactコンポーネントテスト | 19 | 192 |
+| **合計** | **25** | **266** |
+
+### コンポーネントテストの検証範囲
+
+- Propsに応じた表示と再描画
+- ユーザーのクリック操作とコールバック関数
+- タブ切り替え、メニュー開閉、状態管理
+- APIリクエストと非同期処理
+- 読み込み中、空データ、通信失敗時の表示
+- API通信の再試行とAbortControllerによるキャンセル
+- 認証状態、ログアウト、CSRFトークンの受け渡し
+- 処理中のボタン無効化と追加操作の防止
+- 正解率の計算、四捨五入、ゼロ除算対策
+- アクセシビリティ属性とリンク先URL
+
+外部APIや一部の子コンポーネント、グラフ描画ライブラリは必要に応じてモック化しています。
+
+既存19コンポーネントすべてにテストを実装していますが、コードカバレッジ100%を意味するものではありません。
+実際のHTTP通信、ブラウザ上の画面遷移、レスポンシブ表示などは、今後のE2Eテストで検証する予定です。
+
+2026年12月17日時点で、API単体テスト74件とコンポーネントテスト192件の合計266件が成功しています。
 
 ### テスト設計
 
@@ -260,8 +314,6 @@ Vitest、jsdom、React Testing Libraryを使用した自動テスト環境を構
 | `docker compose exec frontend npm run build` | 本番ビルド |
 
 API単体テストでは実際のHTTP通信を行わないため、バックエンドとの結合やブラウザ上の操作全体を保証するものではありません。
-
-ReactコンポーネントテストとE2Eテストは今後整備する予定です。
 
 ## 技術構成
 
@@ -559,12 +611,13 @@ cd ..
 git diff --check
 ```
 
-現在、VitestによるフロントエンドのAPI単体テストを実装しています。
+現在、VitestとReact Testing LibraryによるAPI単体テストおよびReactコンポーネントテストを実装しています。
 
 ## 今後の開発項目
 
 - 中級・上級コースの学習コンテンツを追加する
-- ReactコンポーネントテストとPlaywrightによるE2Eテストを整備する
+- PlaywrightによるE2Eテストを整備する
+- コードカバレッジを計測し、未検証の処理を確認する
 - GitHub ActionsによるCI/CDを整備する
 - 本番環境へのデプロイ
 
