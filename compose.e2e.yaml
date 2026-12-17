@@ -1,0 +1,83 @@
+name: elephant-e2e
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: elephant_e2e
+      POSTGRES_USER: elephant_e2e
+      POSTGRES_PASSWORD: ${E2E_DB_PASSWORD:?E2E_DB_PASSWORD is required}
+    volumes:
+      - e2e-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U elephant_e2e -d elephant_e2e
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    ports:
+      - "127.0.0.1:8001:8000"
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "false"
+      APP_KEY: ${E2E_APP_KEY:?E2E_APP_KEY is required}
+      APP_URL: http://127.0.0.1:8001
+      FRONTEND_URL: http://127.0.0.1:3001
+      DB_CONNECTION: pgsql
+      DB_URL: ""
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_DATABASE: elephant_e2e
+      DB_USERNAME: elephant_e2e
+      DB_PASSWORD: ${E2E_DB_PASSWORD:?E2E_DB_PASSWORD is required}
+      SESSION_DRIVER: database
+      SESSION_CONNECTION: pgsql
+      SESSION_COOKIE: elephant_e2e_session
+      SESSION_DOMAIN: "null"
+      SESSION_SECURE_COOKIE: "false"
+      SESSION_SAME_SITE: lax
+      SANCTUM_STATEFUL_DOMAINS: 127.0.0.1:3001
+      CACHE_STORE: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: log
+    volumes:
+      - ./backend:/var/www/html:ro
+      - e2e-backend-storage:/var/www/html/storage
+      - e2e-backend-cache:/var/www/html/bootstrap/cache
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p storage/framework/cache/data \
+          storage/framework/sessions \
+          storage/framework/views \
+          storage/logs
+        exec php artisan serve --host=0.0.0.0 --port=8000 --no-reload
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3001:3000"
+    environment:
+      NEXT_PUBLIC_API_BASE_URL: http://127.0.0.1:8001
+    volumes:
+      - ./frontend:/app
+      - e2e-frontend-node-modules:/app/node_modules
+      - e2e-frontend-next-data:/app/.next
+    command: npm run dev -- --hostname 0.0.0.0
+    depends_on:
+      - backend
+
+volumes:
+  e2e-db-data:
+  e2e-backend-storage:
+  e2e-backend-cache:
+  e2e-frontend-node-modules:
+  e2e-frontend-next-data:
