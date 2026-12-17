@@ -8,6 +8,8 @@
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 ![Backend Tests](https://img.shields.io/badge/Backend%20Tests-167%20passed-brightgreen)
 ![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-266%20passed-brightgreen)
+![E2E Tests](https://img.shields.io/badge/Playwright-105%20passed-brightgreen)
+![Total Tests](https://img.shields.io/badge/Total%20Tests-538%20passed-brightgreen)
 
 ## アプリケーション概要
 
@@ -43,7 +45,8 @@ Elephantを個人開発しています。
 | バックエンド自動テスト | 167件成功 |
 | フロントエンド自動テスト | 266件成功 |
 | Reactコンポーネントテスト | 192件成功（19コンポーネント） |
-| 自動テスト合計 | 433件成功 |
+| Playwright E2Eテスト | 105件成功 |
+| 自動テスト合計 | 538件成功 |
 | バックエンドAssertions | 1,230件 |
 | 並行処理テスト | 5件成功 |
 | API認証 | Laravel Sanctum |
@@ -185,7 +188,7 @@ cd backend
 php artisan test
 ```
 
-**2026年12月14日実行結果：**
+**2026年12月17日実行結果：**
 
 | 環境 | 結果 | アサーション |
 | --- | --- | --- |
@@ -289,7 +292,7 @@ React Testing LibraryとVitestを使用し、既存の19コンポーネントを
 外部APIや一部の子コンポーネント、グラフ描画ライブラリは必要に応じてモック化しています。
 
 既存19コンポーネントすべてにテストを実装していますが、コードカバレッジ100%を意味するものではありません。
-実際のHTTP通信、ブラウザ上の画面遷移、レスポンシブ表示などは、今後のE2Eテストで検証する予定です。
+実際のHTTP通信、ブラウザ上の画面遷移、レスポンシブ表示などは、PlaywrightによるE2Eテストでも検証しています。
 
 2026年12月17日時点で、API単体テスト74件とコンポーネントテスト192件の合計266件が成功しています。
 
@@ -315,6 +318,233 @@ React Testing LibraryとVitestを使用し、既存の19コンポーネントを
 
 API単体テストでは実際のHTTP通信を行わないため、バックエンドとの結合やブラウザ上の操作全体を保証するものではありません。
 
+## E2Eテスト（Playwright）
+
+Playwrightを使用し、実際のChromiumブラウザから
+Next.js、Laravel API、PostgreSQLを連携させたテストを実行します。
+API単体テストやコンポーネントテストとは異なり、
+実際のHTTP通信とデータベースへの保存を伴う検証です。
+
+### テスト実績
+
+2026年12月17日、E2E専用データベースを初期化した状態から
+全105件のテストを一括実行し、すべて成功しました。
+
+| テスト分類 | テスト件数 |
+| --- | ---: |
+| スモークテスト | 4 |
+| ユーザー認証 | 10 |
+| コース・レッスン | 16 |
+| クイズAPI | 7 |
+| クイズ画面・途中再開 | 5 |
+| クイズ完了・採点・XP | 10 |
+| ブックマーク | 10 |
+| 復習クイズ | 16 |
+| 学習進捗 | 12 |
+| レスポンシブ表示 | 15 |
+| **合計** | **105** |
+
+実行時間：2.7分（ローカル環境、1 worker、Chromium）。
+
+### 自動テスト全体の集計
+
+| テスト分類 | テスト件数 |
+| --- | ---: |
+| Laravel（PostgreSQL） | 167 |
+| API共通関数の単体テスト | 74 |
+| Reactコンポーネントテスト | 192 |
+| Playwright E2Eテスト | 105 |
+| **合計** | **538** |
+
+SQLiteとPostgreSQLで重複して実行するテストは
+合計件数に二重計上していません。
+
+### E2E専用環境
+
+通常の開発環境とE2E環境をDocker Composeの
+プロジェクト、ポート、ネットワーク、ボリュームで分離しています。
+
+| 項目 | 通常開発環境 | E2E環境 |
+| --- | --- | --- |
+| Composeファイル | compose.yaml | compose.e2e.yaml |
+| Composeプロジェクト | elephant | elephant-e2e |
+| Frontend | localhost:3000 | 127.0.0.1:3001 |
+| Backend | localhost:8000 | 127.0.0.1:8001 |
+| PostgreSQL | 開発用DB | elephant_e2e |
+| DBボリューム | db-data | e2e-db-data |
+| セッションCookie | 開発環境の設定 | elephant_e2e_session |
+| Next.js生成ファイル | frontend-next-data | e2e-frontend-next-data |
+
+E2E環境のPostgreSQLはホストにポートを公開せず、
+専用Dockerネットワーク内から接続します。
+
+E2E環境では、CORSの許可オリジンとSanctumの
+stateful domainsを専用のフロントエンドに設定しています。
+
+### 必要な環境
+
+- Docker DesktopおよびDocker Compose
+- Node.js 24を推奨、npm
+- Python 3（E2E環境変数ファイルの生成用）
+- Bash
+
+Playwrightの実行環境はホスト側に構築します。
+バックエンドとフロントエンドのアプリケーションはDockerで起動します。
+
+### 初回セットアップ
+
+以下はリポジトリのルートディレクトリから実行します。
+
+通常開発環境の初回セットアップを完了し、
+backend/vendorが存在することを確認してください。
+E2Eバックエンドはこの依存ライブラリを利用します。
+
+#### 1. E2E環境変数の作成
+
+既存の.env.e2eがある場合は上書きしません。
+
+```bash
+python3 <<'ENV'
+import base64
+import os
+import secrets
+
+fd = os.open(
+    ".env.e2e",
+    os.O_WRONLY | os.O_CREAT | os.O_EXCL,
+    0o600,
+)
+
+with os.fdopen(fd, "w") as f:
+    key = base64.b64encode(secrets.token_bytes(32)).decode()
+    f.write(f"E2E_APP_KEY=base64:{key}\n")
+    f.write(f"E2E_DB_PASSWORD={secrets.token_hex(32)}\n")
+ENV
+```
+
+.env.e2eはGit管理対象外です。
+APP_KEYやDBパスワードをリポジトリへ登録しないでください。
+
+既存のDBボリュームがある場合は、DBパスワードを
+不用意に再生成しないでください。
+
+#### 2. E2E環境の起動
+
+```bash
+docker compose --env-file .env.e2e \
+  -f compose.e2e.yaml up -d --build
+```
+
+#### 3. E2E専用データベースの初期化
+
+```bash
+bash scripts/reset-e2e.sh
+```
+
+確認メッセージが表示されたら、E2Eデータを
+削除してよい場合に限り、elephant_e2eと入力します。
+
+この処理はE2E専用DBの全テーブルを再構築し、
+LearningContentSeederで学習データを再投入します。
+
+**通常開発用DBや本番DBに対して実行しないでください。**
+
+#### 4. Playwrightのインストール
+
+```bash
+cd frontend
+npm ci
+npx playwright install chromium
+cd ..
+```
+
+#### 5. テストの実行
+
+```bash
+cd frontend
+npm run test:e2e
+cd ..
+```
+
+### テスト実行コマンド
+
+以下はfrontendディレクトリで実行します。
+
+| コマンド | 内容 |
+| --- | --- |
+| `npm run test:e2e` | 全105件を実行 |
+| `npm run test:e2e -- e2e/auth.spec.ts` | 認証テストのみ実行 |
+| `npm run test:e2e -- --list` | テスト一覧を表示 |
+| `npm run test:e2e:ui` | Playwright UIモード |
+| `npm run test:e2e:report` | HTMLレポートを表示 |
+
+### テスト設計
+
+- テストユーザーごとに一意なメールアドレスを生成
+- ブラウザコンテキストによるCookie・セッションの分離
+- Laravel SanctumによるCookie認証とCSRF通信
+- HTTPステータスとAPIレスポンス、画面表示の検証
+- 他ユーザーの学習履歴やクイズへのアクセス拒否
+- クイズ完了時の採点・XP付与・二重付与防止
+- 復習対象の抽出・重複除外・復習完了後の状態変化
+- 学習進捗・連続学習日数・ユーザー間のデータ分離
+- 画面サイズ別の表示・操作・横方向のはみ出し検証
+- 共通ヘルパーによる認証・クイズ操作の再利用
+
+画面サイズは390×844、768×1024、1440×900の
+3種類を使用しています。
+
+### テストデータの管理
+
+テスト実行によってユーザー、回答履歴、
+クイズ結果、セッションなどが蓄積されます。
+
+初期状態から再実行する場合は、Playwrightを停止した状態で
+scripts/reset-e2e.shを実行してください。
+
+初期化スクリプトでは次の安全対策を実施します。
+
+- Docker Composeプロジェクト名をelephant-e2eに固定
+- 利用者による確認文字列の入力
+- PostgreSQLのDB名、ユーザー名、ホスト、ポートの検証
+- 実際の接続先DB名とユーザー名のSQLによる検証
+- E2E用ではないメールアドレスのユーザーが存在する場合は中止
+- 接続先の確認と初期化を同一PHPプロセス内で実行
+- マイグレーションとシード実行後のデータ件数検証
+
+初期化後は1コース、2ユニット、6レッスン、
+30問、120選択肢が登録され、ユーザーは0件になります。
+
+検証条件を満たさない場合や初期化に失敗した場合は、
+処理を中断します。E2Eサービスが停止したままになる場合があります。
+
+### レポートと障害調査
+
+テスト失敗時は、スクリーンショット、動画、
+Playwright Traceを保存します。
+
+HTMLレポートやテスト結果、認証状態、
+環境変数ファイルはGit管理対象外です。
+
+### E2E環境の停止
+
+```bash
+docker compose --env-file .env.e2e \
+  -f compose.e2e.yaml down
+```
+
+通常の停止操作ではDBボリュームを削除しません。
+
+### 現時点の検証範囲と制約
+
+- Chromiumを対象とし、Firefox・WebKit・実機は未検証
+- レスポンシブテストは画面サイズによる検証
+- E2E環境はNext.jsの開発サーバーを使用
+- E2E環境ではCACHE_STOREにarrayを使用するため、リクエスト間で永続化されるキャッシュやRate Limitingの動作は検証対象外
+- Rate LimitingはLaravel側のFeatureテストで別途検証
+- テスト成功件数はコードカバレッジ100%を意味しない
+- GitHub ActionsによるCIでの自動実行は今後対応予定
+
 ## 技術構成
 
 バージョンはリポジトリの依存関係定義に基づきます。
@@ -326,7 +556,7 @@ API単体テストでは実際のHTTP通信を行わないため、バックエ�
 | バックエンド | Laravel 13（`^13.17`）。現在の`composer.lock`でのインストールにはPHP 8.4.1以上が必要。DockerはPHP 8.5 |
 | 認証 | Laravel Sanctum 4、セッション・Cookie認証 |
 | データベース | Docker環境はPostgreSQL 17。Dockerを使わないローカル環境はSQLite（`.env.example`の既定値） |
-| テスト・静的チェック | PHPUnit 12、Vitest 5、React Testing Library、ESLint 9 |
+| テスト・静的チェック | PHPUnit 12、Vitest 5、React Testing Library、Playwright、ESLint 9 |
 
 ## ディレクトリ構成
 
@@ -343,6 +573,8 @@ Elephant/
 │   ├── routes/               # api.php / web.php
 │   └── tests/                # 認証・クイズ・進捗・復習・ブックマークのテスト
 ├── frontend/
+│   ├── e2e/                  # Playwright E2Eテスト
+│   ├── playwright.config.ts  # Playwright設定
 │   ├── public/images/        # ロゴ・コース画像など
 │   └── src/
 │       ├── app/              # トップ・認証・コース・クイズ・結果・進捗画面
@@ -351,6 +583,8 @@ Elephant/
 │       ├── lib/              # API URL・CSRF Cookie取得
 │       └── types/            # 型定義
 ├── docs/screenshots/         # README掲載用の画面画像
+├── scripts/reset-e2e.sh      # E2E専用DBの安全な初期化
+├── compose.e2e.yaml          # E2E専用Docker構成
 ├── compose.yaml             # 開発用Docker構成
 └── README.md
 ```
@@ -516,7 +750,7 @@ npm run dev
 
 - API接続先は`frontend/.env.local`の`NEXT_PUBLIC_API_BASE_URL`で設定し、`frontend/src/lib/api.ts`でURLを組み立てます。開発環境では`http://localhost:8000`を指定してください。
 - 学習進捗画面とコース詳細画面は、共通関数`getProgress()`を利用して学習進捗APIに接続します。API接続先は`NEXT_PUBLIC_API_BASE_URL`に統一しています。
-- 現在の`backend/config/cors.php`は、`http://localhost:3000`からの通信とCookie送信を許可しています。フロントエンドを別のホスト・ポートで起動する場合は設定の調整が必要です。
+- `backend/config/cors.php`では、環境変数`FRONTEND_URL`で許可するオリジンを設定します。既定値は`http://localhost:3000`で、E2E環境では`http://127.0.0.1:3001`を使用します。
 - クイズの回答送信では、`/sanctum/csrf-cookie`からCookieを取得してCSRFトークンを送信します。画面は`localhost:3000`で開いてください。
 - クイズは認証確認・問題取得・開始記録とセッションの取得中に読み込み表示を行います。初期化に失敗した場合はエラー画面から再試行できます。
 - CORSの対象には`api/*`・`sanctum/csrf-cookie`に加え、`login`・`register`・`logout`も含まれています。登録・ログイン画面はCSRFトークンとCookieを送信して認証APIに接続します。
@@ -611,12 +845,12 @@ cd ..
 git diff --check
 ```
 
-現在、VitestとReact Testing LibraryによるAPI単体テストおよびReactコンポーネントテストを実装しています。
+VitestとReact Testing LibraryによるAPI単体・コンポーネントテストに加え、PlaywrightによるE2Eテストを実装しています。
 
 ## 今後の開発項目
 
 - 中級・上級コースの学習コンテンツを追加する
-- PlaywrightによるE2Eテストを整備する
+- E2Eテストの対象ブラウザと検証範囲を拡張する
 - コードカバレッジを計測し、未検証の処理を確認する
 - GitHub ActionsによるCI/CDを整備する
 - 本番環境へのデプロイ
