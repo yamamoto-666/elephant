@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\user;
-use Illuminate\validation\Rules\Password;
+use App\Models\User;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\Http\Request;
 
 class RegisteredUserController extends Controller
