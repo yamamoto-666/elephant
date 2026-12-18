@@ -1,0 +1,112 @@
+name: Backend CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'ci/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-tests:
+    name: PHPUnit (SQLite)
+
+    runs-on: ubuntu-24.04
+
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build backend Docker image
+        run: docker build -t elephant-backend-ci ./backend
+
+      - name: Run PHPUnit with SQLite
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/backend:/var/www/html" \
+            elephant-backend-ci \
+            sh -ec '
+              cp .env.example .env
+              composer install --no-interaction --prefer-dist --optimize-autoloader
+              php artisan key:generate --force
+              php artisan test --compact
+            '
+
+  postgresql-tests:
+    name: PHPUnit (PostgreSQL)
+
+    runs-on: ubuntu-24.04
+
+    timeout-minutes: 15
+
+    env:
+      DB_PASSWORD: ci-test-password
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Build backend Docker image
+        run: docker build -t elephant-backend-ci ./backend
+
+      - name: Create Docker network
+        run: docker network create elephant-ci-network
+
+      - name: Start PostgreSQL
+        run: |
+          docker run -d \
+            --name elephant-ci-db \
+            --network elephant-ci-network \
+            --network-alias db \
+            -e POSTGRES_DB=elephant_testing \
+            -e POSTGRES_USER=elephant \
+            -e POSTGRES_PASSWORD="$DB_PASSWORD" \
+            postgres:17
+
+      - name: Wait for PostgreSQL
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec elephant-ci-db \
+              pg_isready -h 127.0.0.1 -U elephant -d elephant_testing
+            then
+              echo "PostgreSQL is ready."
+              exit 0
+            fi
+
+            sleep 2
+          done
+
+          docker logs elephant-ci-db
+          exit 1
+
+      - name: Run PHPUnit with PostgreSQL
+        run: |
+          docker run --rm \
+            --network elephant-ci-network \
+            --env DB_PASSWORD \
+            -v "$GITHUB_WORKSPACE/backend:/var/www/html" \
+            elephant-backend-ci \
+            sh -ec '
+              cp .env.example .env
+              composer install --no-interaction --prefer-dist --optimize-autoloader
+              php artisan key:generate --force
+              ./vendor/bin/phpunit --configuration=phpunit.pgsql.xml
+            '
+
+      - name: Clean up containers and network
+        if: always()
+        run: |
+          docker rm -f elephant-ci-db || true
+          docker network rm elephant-ci-network || true
