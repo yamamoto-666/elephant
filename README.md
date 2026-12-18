@@ -6,6 +6,7 @@
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
+[![Backend CI](https://github.com/yamamoto-666/elephant/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/yamamoto-666/elephant/actions/workflows/backend-ci.yml)
 ![Backend Tests](https://img.shields.io/badge/Backend%20Tests-167%20passed-brightgreen)
 ![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-266%20passed-brightgreen)
 ![E2E Tests](https://img.shields.io/badge/Playwright-105%20passed-brightgreen)
@@ -37,7 +38,7 @@ Elephantを個人開発しています。
 
 ## 開発実績
 
-2026年12月17日時点
+2026年12月18日時点
 
 | 項目 | 実績 |
 | --- | --- |
@@ -54,6 +55,7 @@ Elephantを個人開発しています。
 | TypeScript | エラー0件 |
 | ESLint | エラー・警告0件 |
 | Production Build | 成功 |
+| CI | GitHub Actions（SQLite・PostgreSQL） |
 
 ## 主な機能
 
