@@ -43,7 +43,7 @@ jobs:
         run: npm run lint -- --max-warnings=0
 
       - name: Generate Next.js types
-        run: npx next typejen
+        run: npx next typegen
 
       - name: Run TypeScript type check
         run: npx tsc --noEmit
