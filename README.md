@@ -57,6 +57,7 @@ Elephantを個人開発しています。
 | ESLint | エラー・警告0件 |
 | Production Build | 成功 |
 | CI | GitHub Actions（SQLite・PostgreSQL） |
+| Frontend CI | GitHub Actions（ESLint・TypeScript・Vitest・Build） |
 
 ## 主な機能
 
