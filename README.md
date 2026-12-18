@@ -7,6 +7,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 [![Backend CI](https://github.com/yamamoto-666/elephant/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/yamamoto-666/elephant/actions/workflows/backend-ci.yml)
+[![Frontend CI](https://github.com/yamamoto-666/elephant/actions/workflows/frontend-ci.yml/badge.svg?branch=main)](https://github.com/yamamoto-666/elephant/actions/workflows/frontend-ci.yml)
 ![Backend Tests](https://img.shields.io/badge/Backend%20Tests-167%20passed-brightgreen)
 ![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-266%20passed-brightgreen)
 ![E2E Tests](https://img.shields.io/badge/Playwright-105%20passed-brightgreen)
