@@ -8,6 +8,7 @@
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED)
 [![Backend CI](https://github.com/yamamoto-666/elephant/actions/workflows/backend-ci.yml/badge.svg?branch=main)](https://github.com/yamamoto-666/elephant/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/yamamoto-666/elephant/actions/workflows/frontend-ci.yml/badge.svg?branch=main)](https://github.com/yamamoto-666/elephant/actions/workflows/frontend-ci.yml)
+[![E2E CI](https://github.com/yamamoto-666/elephant/actions/workflows/e2e-ci.yml/badge.svg?branch=main)](https://github.com/yamamoto-666/elephant/actions/workflows/e2e-ci.yml)
 ![Backend Tests](https://img.shields.io/badge/Backend%20Tests-167%20passed-brightgreen)
 ![Frontend Tests](https://img.shields.io/badge/Frontend%20Tests-266%20passed-brightgreen)
 ![E2E Tests](https://img.shields.io/badge/Playwright-105%20passed-brightgreen)
@@ -39,7 +40,7 @@ Elephantを個人開発しています。
 
 ## 開発実績
 
-2026年12月18日時点
+2026年12月19日時点
 
 | 項目 | 実績 |
 | --- | --- |
@@ -58,6 +59,7 @@ Elephantを個人開発しています。
 | Production Build | 成功 |
 | CI | GitHub Actions（SQLite・PostgreSQL） |
 | Frontend CI | GitHub Actions（ESLint・TypeScript・Vitest・Build） |
+| E2E CI | GitHub Actions（Playwright・Chromium） |
 
 ## 主な機能
 
