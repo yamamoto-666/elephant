@@ -1,0 +1,38 @@
+name: Dependency Audit
+
+on:
+  push:
+    branches: [main, 'ci/**']
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '17 0 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  composer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate Composer files
+        run: docker run --rm -v "$GITHUB_WORKSPACE/backend:/app:ro" -w /app composer:2 composer --no-plugins validate --no-check-publish
+      - name: Audit locked PHP dependencies
+        run: docker run --rm -v "$GITHUB_WORKSPACE/backend:/app:ro" -w /app composer:2 composer --no-plugins audit --locked
+
+  npm:
+    runs-on: ubuntu-24.04
+    container: node:24
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Audit locked JavaScript dependencies
+        working-directory: frontend
+        run: npm audit --package-lock-only --audit-level=high
