@@ -25,7 +25,9 @@ class AuthTest extends TestCase
         ]);
 
         // HTTPステータスが２０１か確認
-        $response->assertStatus(201);
+        $response->assertStatus(201)
+            ->assertJsonMissingPath('user.password')
+            ->assertJsonMissingPath('user.remember_token');
 
         // レスポンスのメールアドレスを確認
         $response->assertJsonPath(
@@ -37,6 +39,36 @@ class AuthTest extends TestCase
         $this->assertDatabaseHas('users', [
             'email' => 'registration@example.com',
         ]);
+    }
+
+    public function test_invalid_registration_returns_field_errors_without_saving_a_user(): void
+    {
+        $response = $this->postJson('/register', [
+            'name' => str_repeat('a', 256),
+            'email' => 'invalid-email',
+            'password' => 'short',
+            'password_confirmation' => 'short',
+        ]);
+
+        $response->assertUnprocessable()
+            ->assertJsonValidationErrors(['name', 'email', 'password']);
+        $this->assertDatabaseCount('users', 0);
+        $this->assertGuest();
+    }
+
+    public function test_login_rejects_an_oversized_email_before_authentication(): void
+    {
+        $email = str_repeat('a', 64).'@'.str_repeat('example.', 24).'com';
+
+        $response = $this->postJson('/login', [
+            'email' => $email,
+            'password' => 'password',
+        ]);
+
+        $response->assertUnprocessable()->assertJsonValidationErrors([
+            'email' => __('validation.max.string', ['attribute' => 'email', 'max' => 255]),
+        ]);
+        $this->assertGuest();
     }
 
     public function test_user_can_login(): void

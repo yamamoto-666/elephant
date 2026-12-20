@@ -1,0 +1,10 @@
+**
+!package.json
+!package-lock.json
+!next.config.ts
+!tsconfig.json
+!vitest.setup.ts
+!public/
+!src/
+**/.env*
+**/.DS_Store

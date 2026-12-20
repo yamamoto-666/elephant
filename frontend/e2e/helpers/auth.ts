@@ -130,6 +130,7 @@ export async function logoutUser(page: Page) {
 
   expect(response.ok()).toBeTruthy();
 
+  await expect(page).toHaveURL(/\/login$/);
   await expect(
     page.getByRole('link', {
       name: 'ログイン',

@@ -27,6 +27,7 @@ vi.mock('@/lib/api', async (importOriginal) => {
   };
 });
 
+const replaceMock = vi.fn();
 const fetchMock = vi.fn();
 const csrfMock = vi.mocked(getCsrfToken);
 
@@ -72,6 +73,7 @@ describe('AuthStatus', () => {
 
     csrfMock.mockResolvedValue('test-csrf-token');
 
+    vi.stubGlobal('location', { replace: replaceMock });
     vi.stubGlobal('fetch', fetchMock);
 
     vi.stubEnv(
@@ -237,6 +239,7 @@ describe('AuthStatus', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
 
+      expect(replaceMock).toHaveBeenCalledWith('/login');
       expect(fetchMock).toHaveBeenNthCalledWith(
         2,
         'http://localhost:8000/logout',
@@ -278,6 +281,7 @@ describe('AuthStatus', () => {
       })
     ).toBeInTheDocument();
 
+    expect(replaceMock).toHaveBeenCalledWith('/login');
     expect(screen.queryByRole('alert'))
       .not.toBeInTheDocument();
   });
@@ -314,6 +318,7 @@ describe('AuthStatus', () => {
     expect(screen.getByText('Test User'))
       .toBeInTheDocument();
 
+    expect(replaceMock).not.toHaveBeenCalled();
     const logoutButton = screen.getByRole('button', {
       name: 'ログアウト',
     });

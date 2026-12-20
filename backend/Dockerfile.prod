@@ -1,0 +1,31 @@
+FROM php:8.5-fpm-bookworm AS base
+WORKDIR /var/www/html
+ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpq-dev libzip-dev \
+    && docker-php-ext-install pdo_pgsql zip \
+    && apt-mark manual libpq5 libzip4 \
+    && apt-get purge -y --auto-remove libpq-dev libzip-dev \
+    && rm -rf /var/lib/apt/lists/* \
+    && cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && php -r 'exit(extension_loaded("pdo_pgsql") && extension_loaded("zip") ? 0 : 1);'
+
+FROM base AS build
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+ENV COMPOSER_ALLOW_SUPERUSER=1
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --prefer-dist --no-interaction --no-scripts --no-autoloader
+COPY . .
+RUN mkdir -p bootstrap/cache storage/app/private storage/app/public \
+        storage/framework/cache/data storage/framework/cache/locks \
+        storage/framework/sessions storage/framework/views storage/logs \
+    && composer dump-autoload --no-dev --optimize --no-interaction \
+    && composer check-platform-reqs --no-dev
+
+FROM base AS runtime
+COPY --from=build /var/www/html/ ./
+RUN chown -R www-data:www-data storage bootstrap/cache
+USER www-data
+RUN php-fpm -t && php artisan route:list --path=api
+CMD ["php-fpm", "-F"]

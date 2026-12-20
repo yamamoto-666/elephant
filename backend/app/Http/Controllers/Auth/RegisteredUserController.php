@@ -4,8 +4,8 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Validation\Rules\Password;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rules\Password;
 
 class RegisteredUserController extends Controller
 {
@@ -13,8 +13,8 @@ class RegisteredUserController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'confirmed', Password::min(8)],
+            'email' => ['bail', 'required', 'string', 'max:255', 'email', 'unique:users,email'],
+            'password' => ['required', 'string', 'confirmed', Password::min(8)],
         ]);
 
         $user = User::create([
@@ -26,6 +26,6 @@ class RegisteredUserController extends Controller
         return response()->json([
             'message' => 'User registered successfully',
             'user' => $user,
-        ],201);
+        ], 201);
     }
 }
