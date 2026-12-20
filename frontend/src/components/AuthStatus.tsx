@@ -93,19 +93,15 @@ type AuthStatusProps = {
             },
           });
 
-          //既にセッションが切れている場合も未ログイン表示
-          if (response.status === 401) {
-            setAuth({ status: 'guest' });
-            return;
-          }
-
-          if (!response.ok) {
+          if (!response.ok && response.status !== 401) {
             throw new Error(
               `ログアウトに失敗しました (HTTP ${response.status})`,
             );
           }
 
           setAuth({ status: 'guest' });
+          // 学習結果とクライアント側のルーターキャッシュを破棄する。
+          window.location.replace('/login');
         } catch (error) {
           console.error ('ログアウトエラー', error);
           setLogoutError('ログアウトできませんでした。もう一度お試しください。');

@@ -4,7 +4,7 @@ import Header from '@/components/Header';
 import Hero from '@/components/Hero';
 
 const features = [
-  { title: 'Fun Lessons', image: '/images/book.png', href: '/course' },
+  { title: 'Fun Lessons', image: '/images/book.png', href: '/courses' },
   { title: 'Daily practice', image: '/images/dailypractice.png', href: null },
   { title: 'Track Progress', image: '/images/progress.png', href: '/progress' },
   { title: 'AI Conversation', image: '/images/aicanversation.png', href: null },

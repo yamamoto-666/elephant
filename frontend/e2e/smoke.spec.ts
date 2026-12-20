@@ -3,6 +3,12 @@ import { test, expect } from '@playwright/test';
 const API_URL = 'http://127.0.0.1:8001';
 
 test.describe('Application smoke tests', () => {
+  test('Fun Lessons opens the course list', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Fun Lessons' }).click();
+    await expect(page).toHaveURL('/courses');
+  });
+
   test('backend health endpoint is available', async ({ request }) => {
     const response = await request.get(`${API_URL}/up`);
 
