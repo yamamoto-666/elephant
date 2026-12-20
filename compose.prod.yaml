@@ -1,8 +1,15 @@
 # Local production rehearsal only. HTTP is restricted to this Mac.
 name: elephant-prod-local
 
+x-logging: &local-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
+    logging: *local-logging
     image: postgres:17
     environment:
       POSTGRES_DB: elephant_prod_local
@@ -17,6 +24,7 @@ services:
       retries: 20
 
   backend:
+    logging: *local-logging
     image: elephant-backend:prod
     build:
       context: ./backend
@@ -48,6 +56,7 @@ services:
       MAIL_MAILER: log
 
   frontend:
+    logging: *local-logging
     image: elephant-frontend:prod
     build:
       context: ./frontend
@@ -57,6 +66,7 @@ services:
       PORT: "3000"
 
   nginx:
+    logging: *local-logging
     image: nginx:stable-alpine
     depends_on:
       - frontend
